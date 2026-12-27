@@ -5,6 +5,16 @@
 
 import { PersonnageDataModel, PNJDataModel, CreatureDataModel, ArmeDataModel, EquipementDataModel, VehiculeDataModel, SubstanceDataModel, ArtefactDataModel, RevelationDataModel } from "./datamodels.js";
 import { CDT_CARACS, regrouperCompetences, calculerDesCompetence, libelleCompetence } from "./competences.js";
+import {
+  CARTES_PLP,
+  LABELS_MILIEUX,
+  calculerSD,
+  calculerPalierPLP,
+  formulePerteTension,
+  calculerGainXPFolie,
+  calculerGainXPEspoir,
+  calculerApplicationBlessure,
+} from "./rules.js";
 
 const { ActorSheetV2 } = foundry.applications.sheets;
 const { HandlebarsApplicationMixin } = foundry.applications.api;
@@ -12,107 +22,6 @@ const { HandlebarsApplicationMixin } = foundry.applications.api;
 // Échappe toute chaîne éditable (nom d'item, d'acteur, de compétence...) avant
 // de l'interpoler dans du HTML (cartes de chat, dialogues, confirmations).
 const echapper = (texte) => foundry.utils.escapeHTML(String(texte ?? ""));
-
-// ================================================
-// CARTES PLP
-// ================================================
-const CARTES_PLP = {
-  1: [
-    { nom: "Il faut que ça sorte",        description: "Vous devez HURLER à pleins poumons." },
-    { nom: "Un au-delà rassurant",         description: "Vous devez PRIER pour votre (vos) divinité(s)." },
-    { nom: "Un monde d'imbéciles",         description: "Vous devez INSULTER quelqu'un." },
-    { nom: "Je suis une terreur !",        description: "Vous devez MENACER quelqu'un." },
-    { nom: "Ad nauseam.",                  description: "Vous devez VOMIR immédiatement." },
-    { nom: "Jérémiades",                   description: "Vous devez PLEURER à chaudes larmes." },
-    { nom: "Un oeil pour un oeil.",        description: "Vous devez immédiatement DIFFAMER un interlocuteur." },
-    { nom: "Le meilleur.",                 description: "Vous devez vous VANTER de vos compétences." },
-    { nom: "Expiation",                    description: "Vous devez CONFESSER à haute voix une mauvaise action." },
-    { nom: "Oiseau de mauvais augure.",    description: "Vous devez IMAGINER le pire à haute voix." },
-    { nom: "Maître des destins",           description: "Vous devez ECRASER un insecte ou une araignée." },
-    { nom: "Disque rayé",                  description: "Vous devez CRIER 10 fois un mot." },
-    { nom: "Colère théâtrale",             description: "Vous devez CASSER un objet." },
-    { nom: "Monologue",                    description: "Vous devez DIALOGUER avec vous-même." },
-    { nom: "Gênant",                       description: "Vous devez DENIGRER la tenue vestimentaire d'un interlocuteur." },
-    { nom: "Rire nerveux",                 description: "Vous devez ECLATER d'un rire incontrôlable." },
-    { nom: "Chuuuuut !",                   description: "Vous devez ORDONNER aux autres de se taire." },
-    { nom: "Tout m'afflige et me nuit...", description: "Vous devez vous PLAINDRE de vos malheurs." },
-    { nom: "Quoi ?!",                      description: "Vous devez CRIER aux autres de parler plus fort." },
-  ],
-  2: [
-    { nom: "Soufflet",                     description: "Vous devez GIFLER quelqu'un." },
-    { nom: "Courage, fuyons !",            description: "Vous devez vous ELOIGNER tout de suite." },
-    { nom: "Le nourrisson",                description: "Vous devez vous PROSTRER en position foetale." },
-    { nom: "Régression infantile.",        description: "Vous devez APPELER votre maman en criant." },
-    { nom: "Le courroucé",                 description: "Vous devez REDUIRE EN MIETTES un objet." },
-    { nom: "Le prophète",                  description: "Vous devez ANNONCER la fin du monde en public." },
-    { nom: "Bouge de là !",                description: "Vous devez BOUSCULER quelqu'un." },
-    { nom: "Rage Kick",                    description: "Vous devez DONNER un coup de pied." },
-    { nom: "Le flagellant",                description: "Vous devez vous PUNIR." },
-    { nom: "Trop bavard",                  description: "Vous devez REVELER immédiatement un secret." },
-    { nom: "Le bouquetin",                 description: "Vous devez ASSENER un coup de tête à une surface solide." },
-    { nom: "J'étais là",                   description: "Vous devez LAISSER votre trace dans votre environnement." },
-    { nom: "Rhéteur",                      description: "Vous devez HUMILIER un contradicteur." },
-    { nom: "Le lama",                      description: "Vous devez CRACHER sur quelqu'un." },
-    { nom: "Calvitie précoce",             description: "Vous devez vous ARRACHER les cheveux." },
-    { nom: "Impulsion brutale.",           description: "Vous devez FRAPPER quelqu'un." },
-    { nom: "Animal",                       description: "Vous devez vous GRIFFER jusqu'au sang." },
-    { nom: "Au centre de l'attention",     description: "Vous devez TOUT FAIRE pour attirer l'attention sur vous." },
-  ],
-  3: [
-    { nom: "Le Dieu de la Destruction",   description: "Vous devez DEMOLIR votre environnement immédiat." },
-    { nom: "Le Prédateur",                description: "Vous devez MORDRE quelqu'un jusqu'au sang." },
-    { nom: "Voeu de pauvreté",            description: "Vous devez vous DEBARASSER de toutes vos possessions de valeur." },
-    { nom: "Expert pyromane",             description: "Vous devez REDUIRE EN CENDRES un lieu." },
-    { nom: "Un manager efficace",         description: "Vous devez ROUER DE COUPS quelqu'un." },
-    { nom: "Le Grand Prêtre",             description: "Vous devez vous PRESENTER comme le prophète d'une entité supérieure." },
-    { nom: "On étouffe !",                description: "Vous devez DECHIRER vos vêtements." },
-    { nom: "Dans mon cocon",              description: "Vous devez LIGOTER quelqu'un." },
-    { nom: "Faust",                       description: "Vous devez PACTISER avec le Diable." },
-    { nom: "Héroïsme",                    description: "Vous devez ALLER à la rencontre du danger." },
-  ],
-  4: [
-    { nom: "Tueur de sang-froid",         description: "Vous devez ABATTRE quelqu'un qui a exprimé un désaccord avec vous." },
-    { nom: "Tu ne médiras plus",          description: "Vous devez ARRACHER une langue." },
-    { nom: "Colère Divine",               description: "Vous devez MASSACRER un humain ou un animal." },
-    { nom: "Tu ne me feras plus d'ombre !", description: "Vous devez DEFIGURER quelqu'un." },
-    { nom: "L'Haruspice",                 description: "Vous devez SACRIFIER quelqu'un à votre cause." },
-    { nom: "Double-face",                 description: "Vous devez TRAHIR votre camp." },
-    { nom: "Le bourreau de soi-même",     description: "Vous devez vous MUTILER gravement." },
-  ],
-};
-
-// ================================================
-// MALUS SD PAR TYPE DE BLESSURE
-// ================================================
-const MALUS_SD_BLESSURE = {
-  "Superficielle": 0,
-  "Legere":        0,
-  "Moderee":       1,
-  "Serieuse":      2,
-};
-
-const PERTE_RESERVE_BLESSURE = {
-  "Superficielle": 1,
-  "Legere":        2,
-  "Moderee":       4,
-  "Serieuse":      6,
-};
-
-// ================================================
-// LABELS DES MILIEUX
-// ================================================
-const LABELS_MILIEUX = {
-  academie:  "Académie",
-  commerce:  "Commerce",
-  culture:   "Culture",
-  itinerant: "Itinérant",
-  laborieux: "Laborieux",
-  louche:    "Louche",
-  occulte:   "Occulte",
-  ordre:     "Ordre",
-  politique: "Politique",
-  sante:     "Santé",
-};
 
 // ================================================
 // TABLES PLP
@@ -214,15 +123,7 @@ async function piocherCartePLP(niveau, acteur) {
 }
 
 async function calculerPerteTension(niveau) {
-  let formule;
-  switch (niveau) {
-    case 1: formule = "1d3"; break;
-    case 2: formule = "1d6"; break;
-    case 3: formule = "2d6"; break;
-    case 4: formule = "3d6"; break;
-    default: formule = "1d3";
-  }
-  const roll = new Roll(formule);
+  const roll = new Roll(formulePerteTension(niveau));
   await roll.evaluate();
   return roll.total;
 }
@@ -231,20 +132,7 @@ async function calculerPerteTension(niveau) {
 // APPLIQUER UNE BLESSURE
 // ================================================
 async function appliquerBlessure(acteur, typeBlessure) {
-  const system = acteur.system;
-  const perteReserve = PERTE_RESERVE_BLESSURE[typeBlessure] ?? 0;
-  const malusSD = MALUS_SD_BLESSURE[typeBlessure] ?? 0;
-
-  const reserveActuelle = system.jauges?.reserve?.valeur ?? 0;
-  const malusSDActuel = system.malusSD ?? 0;
-
-  const updates = {};
-  if (perteReserve > 0) {
-    updates["system.jauges.reserve.valeur"] = Math.max(0, reserveActuelle - perteReserve);
-  }
-  if (malusSD > 0) {
-    updates["system.malusSD"] = malusSDActuel + malusSD;
-  }
+  const { perteReserve, malusSD, updates, inconscient } = calculerApplicationBlessure(acteur.system, typeBlessure);
 
   await acteur.update(updates);
 
@@ -256,10 +144,10 @@ async function appliquerBlessure(acteur, typeBlessure) {
     content: `
       <div style="background:#f0d0d0;border:1px solid #8b0000;
                   padding:8px;border-radius:4px;">
-        <b style="color:${couleur};">🩸 Blessure ${typeBlessure}</b><br>
+        <b style="color:${couleur};">🩸 Blessure ${echapper(typeBlessure)}</b><br>
         Réserve : <b>-${perteReserve}</b>
         ${malusSD > 0 ? `— SD : <b>+${malusSD}</b>` : ""}
-        ${reserveActuelle - perteReserve <= 0
+        ${inconscient
           ? "<br><b style='color:#8b0000;'>⚠️ Inconscient !</b>" : ""}
       </div>
     `,
@@ -270,37 +158,7 @@ async function appliquerBlessure(acteur, typeBlessure) {
 // GAGNER XP FOLIE
 // ================================================
 async function gagnerXPFolie(acteur, montant = 1) {
-  const system = acteur.system;
-  const xpActuel = system.jauges?.folie?.xp ?? 0;
-  const folieActuelle = system.jauges?.folie?.valeur ?? 0;
-  const maitriseActuelle = system.variables?.maitrise ?? 0;
-  const intuitionActuelle = system.variables?.intuition ?? 0;
-
-  let nouvelXP = xpActuel + montant;
-  let nouvelleFolie = folieActuelle;
-  let nouvelleMaitrise = maitriseActuelle;
-  let nouvelleIntuition = intuitionActuelle;
-  const updates = {};
-  const messages = [];
-
-  while (nouvelXP >= 8) {
-    nouvelXP -= 8;
-    nouvelleFolie += 1;
-    nouvelleMaitrise -= 1;
-    nouvelleIntuition += 1;
-    messages.push(`💀 <b>+1 Folie !</b> Maîtrise -1, Intuition +1`);
-
-    if (nouvelleFolie % 4 === 0) {
-      messages.push(`🔮 <b>Nouvelle Révélation !</b> (${nouvelleFolie} points de Folie)`);
-    }
-  }
-
-  updates["system.jauges.folie.xp"] = nouvelXP;
-  if (nouvelleFolie !== folieActuelle) {
-    updates["system.jauges.folie.valeur"] = nouvelleFolie;
-    updates["system.variables.maitrise"] = nouvelleMaitrise;
-    updates["system.variables.intuition"] = nouvelleIntuition;
-  }
+  const { updates, messages, nouvelXP } = calculerGainXPFolie(acteur.system, montant);
   await acteur.update(updates);
 
   await ChatMessage.create({
@@ -321,24 +179,7 @@ async function gagnerXPFolie(acteur, montant = 1) {
 // GAGNER XP ESPOIR
 // ================================================
 async function gagnerXPEspoir(acteur, montant = 1) {
-  const system = acteur.system;
-  const xpActuel = system.jauges?.espoir?.xp ?? 0;
-  const espoirActuel = system.jauges?.espoir?.valeur ?? 0;
-
-  let nouvelXP = xpActuel + montant;
-  const updates = {};
-  let bonusEspoir = 0;
-
-  while (nouvelXP >= 8) {
-    nouvelXP -= 8;
-    bonusEspoir++;
-  }
-
-  updates["system.jauges.espoir.xp"] = nouvelXP;
-  if (bonusEspoir > 0) {
-    updates["system.jauges.espoir.valeur"] = espoirActuel + bonusEspoir;
-  }
-
+  const { updates, bonusEspoir, nouvelXP } = calculerGainXPEspoir(acteur.system, montant);
   await acteur.update(updates);
 
   await ChatMessage.create({
@@ -2422,21 +2263,6 @@ function afficherResultatChat(resultat, acteur) {
       </div>
     `,
   });
-}
-
-function calculerSD(tension) {
-  if (tension <= 10) return 3;
-  if (tension <= 13) return 4;
-  if (tension <= 16) return 5;
-  if (tension <= 19) return 6;
-  return 7;
-}
-
-function calculerPalierPLP(tension) {
-  if (tension >= 20) return 4;
-  if (tension >= 17) return 3;
-  if (tension >= 14) return 2;
-  return 1;
 }
 
 async function chargerTemplates() {

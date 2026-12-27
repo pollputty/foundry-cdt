@@ -22,6 +22,7 @@ const globalsFoundry = {
 };
 
 const reglesCommunes = {
+  "no-undef": "error",
   "no-const-assign": "error",
   "no-dupe-args": "error",
   "no-dupe-keys": "error",

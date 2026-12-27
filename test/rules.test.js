@@ -1,0 +1,169 @@
+// ================================================================
+// Règles pures (module/rules.js) — aucune instance Foundry requise.
+// ================================================================
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as règles from "../module/rules.js";
+
+test("calculerSD suit le barème de Tension 0-10 / 11-13 / 14-16 / 17-19 / 20", () => {
+  const attendu = [
+    [0, 3], [5, 3], [10, 3],
+    [11, 4], [13, 4],
+    [14, 5], [16, 5],
+    [17, 6], [19, 6],
+    [20, 7],
+  ];
+  for (const [tension, sd] of attendu) {
+    assert.equal(règles.calculerSD(tension), sd, `Tension ${tension} → SD ${sd}`);
+  }
+});
+
+test("calculerPalierPLP suit les paliers 11 / 14 / 17 / 20", () => {
+  const attendu = [
+    [0, 1], [10, 1], [13, 1],
+    [14, 2], [16, 2],
+    [17, 3], [19, 3],
+    [20, 4],
+  ];
+  for (const [tension, palier] of attendu) {
+    assert.equal(règles.calculerPalierPLP(tension), palier, `Tension ${tension} → palier ${palier}`);
+  }
+});
+
+test("formulePerteTension : 1d3 / 1d6 / 2d6 / 3d6", () => {
+  assert.equal(règles.formulePerteTension(1), "1d3");
+  assert.equal(règles.formulePerteTension(2), "1d6");
+  assert.equal(règles.formulePerteTension(3), "2d6");
+  assert.equal(règles.formulePerteTension(4), "3d6");
+  assert.equal(règles.formulePerteTension(99), "1d3", "niveau inconnu → repli 1d3");
+});
+
+test("les cartes PLP couvrent les 4 niveaux avec des cartes décrites", () => {
+  for (const niveau of [1, 2, 3, 4]) {
+    const cartes = règles.CARTES_PLP[niveau];
+    assert.ok(cartes.length >= 7, `niveau ${niveau} : ${cartes.length} cartes`);
+    for (const carte of cartes) {
+      assert.ok(carte.nom?.trim());
+      assert.ok(carte.description?.trim());
+    }
+  }
+  assert.equal(règles.CARTES_PLP[1].length, 19);
+  assert.equal(règles.CARTES_PLP[2].length, 18);
+  assert.equal(règles.CARTES_PLP[3].length, 10);
+  assert.equal(règles.CARTES_PLP[4].length, 7);
+});
+
+test("les 10 milieux ont un libellé", () => {
+  assert.equal(Object.keys(règles.LABELS_MILIEUX).length, 10);
+  for (const libelle of Object.values(règles.LABELS_MILIEUX)) assert.ok(libelle.trim());
+});
+
+function systemeAvecReserve(reserve, malusSD = 0) {
+  return { jauges: { reserve: { valeur: reserve, max: 20 } }, malusSD };
+}
+
+test("calculerApplicationBlessure : pertes de Réserve et malus SD par type", () => {
+  const attendu = [
+    ["Superficielle", 1, 0],
+    ["Legere", 2, 0],
+    ["Moderee", 4, 1],
+    ["Serieuse", 6, 2],
+  ];
+  for (const [type, perte, malus] of attendu) {
+    const r = règles.calculerApplicationBlessure(systemeAvecReserve(10), type);
+    assert.equal(r.perteReserve, perte, `${type} : perte Réserve`);
+    assert.equal(r.malusSD, malus, `${type} : malus SD`);
+    assert.equal(r.updates["system.jauges.reserve.valeur"], 10 - perte);
+    if (malus > 0) assert.equal(r.updates["system.malusSD"], malus);
+    else assert.ok(!("system.malusSD" in r.updates), `${type} : pas de malusSD`);
+    assert.equal(r.inconscient, false);
+  }
+});
+
+test("calculerApplicationBlessure : cumul du malusSD et plancher de Réserve à 0", () => {
+  const r = règles.calculerApplicationBlessure(systemeAvecReserve(3, 1), "Serieuse");
+  assert.equal(r.updates["system.jauges.reserve.valeur"], 0);
+  assert.equal(r.updates["system.malusSD"], 3);
+  assert.equal(r.inconscient, true);
+});
+
+test("calculerApplicationBlessure : type inconnu = aucune mise à jour", () => {
+  const r = règles.calculerApplicationBlessure(systemeAvecReserve(5), "Bidon");
+  assert.deepEqual(r.updates, {});
+  assert.equal(r.inconscient, false);
+});
+
+function systemeMental({ xpFolie = 0, folie = 0, xpEspoir = 0, espoir = 0, maitrise = -3, intuition = -6 } = {}) {
+  return {
+    variables: { maitrise, intuition },
+    jauges: {
+      folie: { xp: xpFolie, valeur: folie, max: 8 },
+      espoir: { xp: xpEspoir, valeur: espoir, max: 8 },
+    },
+  };
+}
+
+test("calculerGainXPFolie : pas de montée sous 8 XP", () => {
+  const r = règles.calculerGainXPFolie(systemeMental({ xpFolie: 6 }), 1);
+  assert.equal(r.nouvelXP, 7);
+  assert.equal(r.nouvelleFolie, 0);
+  assert.deepEqual(r.updates, { "system.jauges.folie.xp": 7 });
+  assert.deepEqual(r.messages, []);
+});
+
+test("calculerGainXPFolie : 8 XP → +1 Folie, Maîtrise −1, Intuition +1", () => {
+  const r = règles.calculerGainXPFolie(systemeMental({ xpFolie: 7 }), 1);
+  assert.equal(r.nouvelXP, 0);
+  assert.equal(r.nouvelleFolie, 1);
+  assert.equal(r.updates["system.jauges.folie.valeur"], 1);
+  assert.equal(r.updates["system.variables.maitrise"], -4);
+  assert.equal(r.updates["system.variables.intuition"], -5);
+  assert.equal(r.updates["system.jauges.folie.xp"], 0);
+  assert.equal(r.messages.length, 1);
+});
+
+test("calculerGainXPFolie : 16 XP d'un coup → 2 Folies, Maîtrise −2, Intuition +2", () => {
+  const r = règles.calculerGainXPFolie(systemeMental({ xpFolie: 0 }), 16);
+  assert.equal(r.nouvelXP, 0);
+  assert.equal(r.nouvelleFolie, 2);
+  assert.equal(r.updates["system.variables.maitrise"], -5);
+  assert.equal(r.updates["system.variables.intuition"], -4);
+  assert.equal(r.messages.length, 2, "deux messages de montée");
+});
+
+test("calculerGainXPFolie : tous les 4 points de Folie → Révélation", () => {
+  const r = règles.calculerGainXPFolie(systemeMental({ folie: 3, xpFolie: 7 }), 1);
+  assert.equal(r.nouvelleFolie, 4);
+  assert.ok(r.messages.some((m) => m.includes("Nouvelle Révélation")), "message de révélation présent");
+  const r2 = règles.calculerGainXPFolie(systemeMental({ folie: 4, xpFolie: 7 }), 1);
+  assert.ok(!r2.messages.some((m) => m.includes("Nouvelle Révélation")));
+});
+
+test("calculerGainXPFolie : 20 XP depuis 5 XP → 3 montées, 1 XP restant", () => {
+  const r = règles.calculerGainXPFolie(systemeMental({ xpFolie: 5, folie: 0, maitrise: 1, intuition: 2 }), 20);
+  assert.equal(r.nouvelXP, 1);
+  assert.equal(r.nouvelleFolie, 3);
+  assert.equal(r.updates["system.variables.maitrise"], -2);
+  assert.equal(r.updates["system.variables.intuition"], 5);
+});
+
+test("calculerGainXPEspoir : 8 XP → +1 Espoir permanent, reliquat conservé", () => {
+  const r = règles.calculerGainXPEspoir(systemeMental({ xpEspoir: 7, espoir: 2 }), 1);
+  assert.equal(r.bonusEspoir, 1);
+  assert.equal(r.nouvelXP, 0);
+  assert.equal(r.updates["system.jauges.espoir.valeur"], 3);
+  assert.equal(r.updates["system.jauges.espoir.xp"], 0);
+});
+
+test("calculerGainXPEspoir : pas de bonus sous 8 XP, valeur non modifiée", () => {
+  const r = règles.calculerGainXPEspoir(systemeMental({ xpEspoir: 2, espoir: 4 }), 1);
+  assert.equal(r.bonusEspoir, 0);
+  assert.deepEqual(r.updates, { "system.jauges.espoir.xp": 3 });
+});
+
+test("calculerGainXPEspoir : 17 XP → 2 Espoirs, 1 XP restant", () => {
+  const r = règles.calculerGainXPEspoir(systemeMental({ xpEspoir: 0, espoir: 0 }), 17);
+  assert.equal(r.bonusEspoir, 2);
+  assert.equal(r.nouvelXP, 1);
+  assert.equal(r.updates["system.jauges.espoir.valeur"], 2);
+});
