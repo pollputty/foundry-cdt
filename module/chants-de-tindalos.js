@@ -2440,12 +2440,14 @@ async function chargerTemplates() {
     "systems/chants-de-tindalos/templates/actor/onglet-avance.html",
     "systems/chants-de-tindalos/templates/actor/onglet-notes.html",
     "systems/chants-de-tindalos/templates/actor/feuille-pnj.html",
+    "systems/chants-de-tindalos/templates/actor/feuille-creature.html",
     "systems/chants-de-tindalos/templates/item/feuille-arme.html",
     "systems/chants-de-tindalos/templates/item/feuille-vehicule.html",
     "systems/chants-de-tindalos/templates/item/feuille-substance.html",
     "systems/chants-de-tindalos/templates/item/feuille-equipement.html",
     "systems/chants-de-tindalos/templates/item/feuille-artefact.html",
     "systems/chants-de-tindalos/templates/item/feuille-revelation.html",
+    "systems/chants-de-tindalos/templates/item/feuille-competence.html",
   ]);
 }
 
