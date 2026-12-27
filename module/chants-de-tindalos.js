@@ -9,6 +9,10 @@ import { CDT_CARACS, regrouperCompetences, calculerDesCompetence, libelleCompete
 const { ActorSheetV2 } = foundry.applications.sheets;
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 
+// Échappe toute chaîne éditable (nom d'item, d'acteur, de compétence...) avant
+// de l'interpoler dans du HTML (cartes de chat, dialogues, confirmations).
+const echapper = (texte) => foundry.utils.escapeHTML(String(texte ?? ""));
+
 // ================================================
 // CARTES PLP
 // ================================================
@@ -183,7 +187,7 @@ async function piocherCartePLP(niveau, acteur) {
         <div style="margin-top:8px;font-size:0.85em;color:#c8a882;
                     border-top:1px solid #8b0000;padding-top:6px;">
           Tension perdue : <b>-${perteTension}</b>
-          ${acteur ? `(pensez à mettre à jour la fiche de ${acteur.name})` : ""}
+          ${acteur ? `(pensez à mettre à jour la fiche de ${echapper(acteur.name)})` : ""}
         </div>
       </div>
     `,
@@ -359,7 +363,7 @@ async function ouvrirDialogueJet(nomAction, nbDesBase, sd, cout, espoir, desMili
   const contenu = `
       <div class="cdt-dialogue-jet">
         <div class="dialogue-info">
-          <div class="dialogue-action">🎲 ${nomAction}</div>
+          <div class="dialogue-action">🎲 ${echapper(nomAction)}</div>
           <div class="dialogue-base">
             Dés de base : <b>${nbDesBase}</b> — Seuil : <b>${sd}+</b>
             ${desMilieuBonus > 0 ? `<br>Dés de milieu : <b>+${desMilieuBonus}</b>` : ""}
@@ -515,11 +519,11 @@ async function ouvrirDialogueAttaque(arme, caracVal, sd, espoir, reserve, cout) 
   const contenu = `
       <div class="cdt-dialogue-jet">
         <div class="dialogue-info">
-          <div class="dialogue-action">⚔️ ${arme.nom || "Attaque"}</div>
+          <div class="dialogue-action">⚔️ ${echapper(arme.nom || "Attaque")}</div>
           <div class="dialogue-base">
             Type : <b>${typeLabel}</b><br>
             Dés de base : <b>${caracVal}</b> — Seuil : <b>${sd}+</b><br>
-            Blessure : <b>${arme.blessure}</b> — Létalité : <b>${arme.letalite}</b>
+            Blessure : <b>${echapper(arme.blessure)}</b> — Létalité : <b>${echapper(arme.letalite)}</b>
           </div>
         </div>
         <div class="dialogue-options">
@@ -1003,7 +1007,7 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
         const confirme = await foundry.applications.api.DialogV2.confirm({
     classes: ["cdt-dialog"],
           window: { title: "Retirer la compétence" },
-          content: `<p>Retirer <b>${libelleCompetence(item)}</b> de la fiche ?</p>`,
+          content: `<p>Retirer <b>${echapper(libelleCompetence(item))}</b> de la fiche ?</p>`,
           rejectClose: false,
         });
         if (confirme) await item.delete();
@@ -1078,7 +1082,7 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
         const confirme = await foundry.applications.api.DialogV2.confirm({
     classes: ["cdt-dialog"],
           window: { title: "Supprimer l'arme" },
-          content: `<p>Supprimer <b>${arme.name}</b> de l'inventaire ?</p>`,
+          content: `<p>Supprimer <b>${echapper(arme.name)}</b> de l'inventaire ?</p>`,
           rejectClose: false,
         });
         if (confirme) await arme.delete();
@@ -1104,7 +1108,7 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
         const confirme = await foundry.applications.api.DialogV2.confirm({
     classes: ["cdt-dialog"],
           window: { title: "Supprimer" },
-          content: `<p>Supprimer <b>${item.name}</b> de l'inventaire ?</p>`,
+          content: `<p>Supprimer <b>${echapper(item.name)}</b> de l'inventaire ?</p>`,
           rejectClose: false,
         });
         if (confirme) await item.delete();
@@ -1357,7 +1361,7 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
       const resultat = await foundry.applications.api.DialogV2.prompt({
     classes: ["cdt-dialog"],
         window: { title: `${nom} — compétence au choix` },
-        content: `<p>Quelle est la précision de <b>${nom}</b> ?</p>
+        content: `<p>Quelle est la précision de <b>${echapper(nom)}</b> ?</p>
           <div class="form-group">
             <label>Précision</label>
             <input type="text" name="precision" placeholder="Ex : Allemand, Peinture, Avion…" autofocus />
@@ -1413,7 +1417,8 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
       await this.actor.update({ "system.jauges.espoir.valeur": espoir - 1 });
     }
 
-    const resultat = await lancerDesD6(nbDes, sd, `${nomAction} <span style="font-weight:normal;font-size:0.85em;color:#5c3010;">(${detail})</span>`, choix.depenseEspoir);
+    const resultat = await lancerDesD6(nbDes, sd, nomAction, choix.depenseEspoir);
+    resultat.detail = detail;
 
     if (resultat.espoirBonusObtenu) {
       const espoirActuel = this.actor.system.jauges?.espoir?.valeur ?? 0;
@@ -1643,8 +1648,8 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
       rolls: [resultat.roll],
       content: `
         <div style="background:#f4e8d0;border:1px solid #8b4513;padding:8px;border-radius:4px;">
-          <b style="font-size:1.1em;">⚔️ ${item.name}</b>
-          <span style="font-size:0.85em;color:#888;"> — ${arme.portee}</span><br>
+          <b style="font-size:1.1em;">⚔️ ${echapper(item.name)}</b>
+          <span style="font-size:0.85em;color:#888;"> — ${echapper(arme.portee)}</span><br>
           Dés (${nbDes}d6) : ${desAffichage}<br>
           Seuil : <b>${sd}+</b><br>
           <span style="color:${couleur};font-size:1.1em;">
@@ -1682,7 +1687,7 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
         await roll.evaluate();
         const nvReserve = Math.min(system.jauges.reserve.max, (system.jauges.reserve.valeur ?? 0) + roll.total);
         updates["system.jauges.reserve.valeur"] = nvReserve;
-        notes.push(`Réserve +${roll.total} (${s.effetReserve}) → ${nvReserve}`);
+        notes.push(`Réserve +${roll.total} (${echapper(s.effetReserve)}) → ${nvReserve}`);
       } else {
         const val = Number(s.effetReserve);
         if (!isNaN(val)) {
@@ -1694,7 +1699,7 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
     }
 
     if (s.effetSommeil !== 0) notes.push(`Sommeil ${s.effetSommeil > 0 ? "+" : ""}${s.effetSommeil}`);
-    if (s.effetSpecial) notes.push(s.effetSpecial);
+    if (s.effetSpecial) notes.push(echapper(s.effetSpecial));
 
     if (Object.keys(updates).length > 0) await actor.update(updates);
 
@@ -1721,14 +1726,14 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
       if (s.intoMaitrise !== 0) intoUpdates["system.variables.maitrise"] = (system.variables.maitrise ?? 0) + s.intoMaitrise;
       if (s.intoSD !== 0) intoUpdates["system.malusSD"] = (system.malusSD ?? 0) + s.intoSD;
       if (Object.keys(intoUpdates).length > 0) await actor.update(intoUpdates);
-      intoAff = `<div style="margin-top:6px;color:#8b0000;font-weight:bold;">⚠️ INTOXICATION ! ${s.intoSpecial}</div>`;
+      intoAff = `<div style="margin-top:6px;color:#8b0000;font-weight:bold;">⚠️ INTOXICATION ! ${echapper(s.intoSpecial)}</div>`;
     }
 
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor }),
       content: `
         <div style="background:#f4e0ff;border:1px solid #8b2d8b;padding:8px;border-radius:4px;">
-          <b>💊 ${item.name}</b><br>
+          <b>💊 ${echapper(item.name)}</b><br>
           ${tensions.join("<br>")}<br>
           ${notes.join("<br>")}
           <hr style="border-color:#d090d0;margin:6px 0;">
@@ -1896,7 +1901,7 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
     for (const [id, arc] of Object.entries(arcanes)) {
       if (arc.ecole && arc.modif !== 0) {
         modifTotal += arc.modif ?? 0;
-        ecolesActives.push(`${arc.ecole} (${arc.modif >= 0 ? "+" : ""}${arc.modif})`);
+        ecolesActives.push(`${echapper(arc.ecole)} (${arc.modif >= 0 ? "+" : ""}${arc.modif})`);
       }
     }
 
@@ -2147,7 +2152,7 @@ class CdTFeuillePNJ extends HandlebarsApplicationMixin(ActorSheetV2) {
           🎯 Létalité : <b>${rollLet.total}</b> + ${reussites} réussite(s) = <b>${totalLet}</b>
           vs <b>${arme.letalite}</b><br>
           ${touche
-            ? `<b style="color:#8b0000;">💥 Touché ! Blessure : ${arme.blessure}</b>`
+            ? `<b style="color:#8b0000;">💥 Touché ! Blessure : ${echapper(arme.blessure)}</b>`
             : `<span style="color:#5c3010;">🛡️ Manqué</span>`}
         </div>`;
     }
@@ -2158,7 +2163,7 @@ class CdTFeuillePNJ extends HandlebarsApplicationMixin(ActorSheetV2) {
       content: `
         <div style="background:#f4e8d0;border:1px solid #8b4513;
                     padding:8px;border-radius:4px;">
-          <b>⚔️ ${arme.nom || "Attaque"}</b> (SD ${sd}+)<br>
+          <b>⚔️ ${echapper(arme.nom || "Attaque")}</b> (SD ${sd}+)<br>
           Dés : ${desAffichage}<br>
           ${succes
             ? `<b style="color:#2d6a2d;">✅ ${reussites} réussite(s)</b>`
@@ -2378,7 +2383,10 @@ async function lancerDesD6(nbDes, sd, nomAction, depenseEspoir = false) {
 
 function afficherResultatChat(resultat, acteur) {
   const { roll, reussites, sd, nbDes, nomAction, valeurs,
-    depenseEspoir, espoirValeurs, espoirReussites, espoirBonusObtenu } = resultat;
+    depenseEspoir, espoirValeurs, espoirReussites, espoirBonusObtenu, detail } = resultat;
+
+  const titre = echapper(nomAction)
+    + (detail ? ` <span style="font-weight:normal;font-size:0.85em;color:#5c3010;">(${echapper(detail)})</span>` : "");
 
   const succes = reussites > 0;
   const couleur = succes ? "#2d6a2d" : "#8b0000";
@@ -2406,7 +2414,7 @@ function afficherResultatChat(resultat, acteur) {
     content: `
       <div style="background:#f4e8d0;border:1px solid #8b4513;
                   padding:8px;border-radius:4px;">
-        <b style="font-size:1.1em;">🎲 ${nomAction}</b><br>
+        <b style="font-size:1.1em;">🎲 ${titre}</b><br>
         Dés (${nbDes}d6) : ${desAffichage}<br>
         ${espoirAffichage}
         Seuil : <b>${sd}+</b><br>

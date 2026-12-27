@@ -5,6 +5,8 @@
 
 import { ajouterCompetencesParNoms } from "./competences.js";
 
+const echapper = (texte) => foundry.utils.escapeHTML(String(texte ?? ""));
+
 // ------------------------------------------------
 // DONNÉES : PROFESSIONS
 // ------------------------------------------------
@@ -1324,7 +1326,7 @@ class CdTCreationPersonnage extends foundry.applications.api.ApplicationV2 {
       <h2>Étape 1 — Identité & Caractéristiques</h2>
       <div class="cdt-champ-nom">
         <label>Nom du personnage</label>
-        <input type="text" id="cdt-nom" value="${this.data.nom}" placeholder="Entrez le nom..." />
+        <input type="text" id="cdt-nom" value="${echapper(this.data.nom)}" placeholder="Entrez le nom..." />
       </div>
       <div class="cdt-points-restants" style="color:${couleur}">
         Points restants : <strong>${pts}</strong> / 12
@@ -1543,7 +1545,7 @@ class CdTCreationPersonnage extends foundry.applications.api.ApplicationV2 {
       html += `<button class="cdt-dec-btn ${actif}" data-action="choix-declencheur" data-val="${dec}">${dec}</button>`;
     }
     html += `<div style="margin-top:8px;">
-          <input type="text" id="cdt-dec-custom" placeholder="Ou saisissez le vôtre..." value="${d.declencheur && !CDT_DECLENCHEURS.includes(d.declencheur) ? d.declencheur : ""}" />
+          <input type="text" id="cdt-dec-custom" placeholder="Ou saisissez le vôtre..." value="${echapper(d.declencheur && !CDT_DECLENCHEURS.includes(d.declencheur) ? d.declencheur : "")}" />
         </div>`;
     html += `</div></div></div>`;
     return html;
@@ -1599,7 +1601,7 @@ class CdTCreationPersonnage extends foundry.applications.api.ApplicationV2 {
       <div class="cdt-recap-grid">
         <div class="cdt-recap-section">
           <h3>👤 Identité</h3>
-          <p><b>Nom :</b> ${d.nom || "<em>Non renseigné</em>"}</p>
+          <p><b>Nom :</b> ${d.nom ? echapper(d.nom) : "<em>Non renseigné</em>"}</p>
           <p><b>Profession :</b> ${profLabel}</p>
           <p><b>Milieu d'origine :</b> ${d.milieuOrigine ? CDT_MILIEUX_ORIGINE[d.milieuOrigine].label : "—"}</p>
           <p><b>Expérience :</b> ${d.experience ? CDT_EXPERIENCES.find(e => e.id === d.experience)?.label : "—"}</p>
@@ -1625,8 +1627,8 @@ class CdTCreationPersonnage extends foundry.applications.api.ApplicationV2 {
         </div>
         <div class="cdt-recap-section">
           <h3>🎭 Psychologie</h3>
-          <p><b>Rituel :</b> ${d.rituel || "—"}</p>
-          <p><b>Déclencheur :</b> ${d.declencheur || "—"}</p>
+          <p><b>Rituel :</b> ${d.rituel ? echapper(d.rituel) : "—"}</p>
+          <p><b>Déclencheur :</b> ${d.declencheur ? echapper(d.declencheur) : "—"}</p>
           <p><b>Folie :</b> ${d.folie} point(s)</p>
         </div>
       </div>
