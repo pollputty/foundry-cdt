@@ -1,5 +1,26 @@
 # Journal des modifications
 
+## Non publié
+
+### Corrections
+- **Assistant de création** : le Déclencheur, la Richesse et d'autres champs étaient écrits sous des clés absentes du schéma (donc perdus silencieusement). Le Déclencheur et le rang de Richesse (avec l'effet du milieu d'origine, jusque-là ignoré) sont désormais enregistrés (`system.declencheurs`, `system.rangRichesse`) ; les champs sans équivalent dans le schéma (compétences clés, armes par défaut, description) ont été retirés.
+- **Jet de Maîtrise** : un 1 naturel accordait 3 XP de Folie au lieu des +2 annoncés (1 naturel = +2 XP, PLP surclassé).
+- **XP de Folie** : plusieurs montées d'un coup (16 XP ou plus) appliquent maintenant Maîtrise −1 / Intuition +1 à chaque montée.
+- **Seuil de difficulté** : un seul calcul, celui du barème du manuel (0-10 → 3, 11-13 → 4, 14-16 → 5, 17-19 → 6, 20 → 7, + malusSD), borné 2-7 ; le champ est déclaré dans le schéma des créatures.
+- **Cadenas** : le sélecteur de thème reste utilisable quand la fiche est verrouillée.
+- **Jets de caractéristique** : le nom du jet s'affiche même sans libellé enregistré (personnages de l'assistant, PNJ, créatures).
+- **Sécurité** : noms éditables (armes, items, compétences, personnages, effets de substances, écoles d'arcanes, saisies de l'assistant) échappés avant insertion dans les cartes de chat, dialogues et confirmations de suppression.
+- **Compendium Substances** : icône de l'Alcool corrigée.
+- **Paquetage** : suppression de `packs/armes.db` (fichier vide), du dossier `premade-characters/` (copie des pré-tirés), et `.gitignore` retiré du zip de release.
+
+### Maintenance
+- Règles pures isolées dans `module/rules.js` (SD, paliers PLP, blessures, XP, jets de dés, arcanes, sommeil) et couvertes par des tests.
+- Les trois boîtes de dialogue de jet (jet standard, jet défensif, attaque) partagent un même code (`dialogueDeJet`).
+- Code mort supprimé : module orphelin `plp.js`, ancien jet d'attaque PJ, gabarit `dialogue-jet.html`, tableaux de données dupliqués.
+- Les compendiums livrés dans `packs/` sont l'unique source de vérité (plus de seed au démarrage).
+- Le système est explicitement **français uniquement** : l'ancien `lang/fr.json` (61 clés jamais utilisées) et l'entrée `languages` sont retirés.
+- **Tests** : harnais Node (`npm test`, 79 tests : statique, schéma ↔ templates, compétences, règles), ESLint 9 (`npm run lint`), workflow CI GitHub Actions. Aucune instance Foundry requise.
+
 ## 0.5.1
 
 ### Fiche PNJ

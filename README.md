@@ -3,7 +3,7 @@
 # Les Chants de Tindalos — Système Foundry VTT
 
 ![Foundry v14](https://img.shields.io/badge/Foundry-v14-informational)
-![Version](https://img.shields.io/badge/version-0.5-blue)
+![Version](https://img.shields.io/badge/version-0.5.1-blue)
 ![Licence](https://img.shields.io/badge/licence-Walpurgis%20Éditions-red)
 
 Système non officiel pour **Foundry VTT v14** adapté du jeu de rôle **Les Chants de Tindalos** de [Walpurgis Éditions](https://walpurgis.fr).
@@ -35,9 +35,9 @@ Sept compendiums issus du manuel complet :
 | ⚔️ **Armes** | 26 armes (distance et corps-à-corps) avec létalité, blessure, portée |
 | 🚗 **Véhicules** | 13 véhicules avec Vitesse max, Accélération, Manœuvrabilité |
 | 💊 **Substances** | Alcool, Cannabis, Cocaïne, Opiacés avec effets automatiques |
-| 🎒 **Équipements** | 40 objets (tabac, photographie, bureau, outils, médical, accessoires, services) |
+| 🎒 **Équipements** | 41 objets (tabac, photographie, bureau, outils, médical, accessoires, services) |
 | 🔮 **Artefacts** | 4 artefacts |
-| 📖 **Révélations** | 27 révélations |
+| 📖 **Révélations** | 28 révélations |
 
 Tous les items se glissent-déposent (**drag & drop**) directement sur la fiche personnage.
 
@@ -131,13 +131,14 @@ Une scène « Les Chants de Tindalos — Accueil » (couverture du jeu) est cré
 ```
 chants-de-tindalos/
 ├── module/
-│   ├── chants-de-tindalos.js     # Logique principale
-│   ├── datamodels.js             # DataModels (PJ, PNJ, Arme, Véhicule, Substance, Équipement)
+│   ├── chants-de-tindalos.js     # Logique principale (feuilles, jets, wiki)
+│   ├── rules.js                  # Règles pures (SD, PLP, XP, blessures, dés, arcanes, sommeil)
+│   ├── datamodels.js             # DataModels (PJ, PNJ, Créature, 7 types d'items)
 │   ├── creation-personnage.js    # Assistant de création
-│   ├── items.js                  # Système d'items et compendiums
-│   ├── competences.js            # Compétences (items), migration, compendium
+│   ├── items.js                  # Feuilles d'items
+│   ├── competences.js            # Compétences (items), migration des anciennes fiches
 │   ├── pretires.js               # Import automatique des prétirés
-│   ├── themes.js                 # Thèmes de fiche, cartes de chat, dialogues
+│   ├── themes.js                 # Thèmes de fiche, cartes de chat, dialogues, cadenas
 │   └── scene-accueil.js          # Scène d'accueil
 ├── css/
 │   ├── chants-de-tindalos.css
@@ -146,28 +147,41 @@ chants-de-tindalos/
 ├── system.json
 ├── template.json
 ├── templates/
-│   └── actor/
-│       ├── header.html
-│       ├── feuille-pnj.html
-│       ├── onglet-principal.html
-│       ├── onglet-competences.html
-│       ├── onglet-milieux.html
-│       ├── onglet-combat.html
-│       ├── onglet-inventaire.html
-│       ├── onglet-avance.html
-│       └── onglet-notes.html
-│   └── item/
-│       ├── feuille-arme.html
-│       ├── feuille-vehicule.html
-│       ├── feuille-substance.html
-│       └── feuille-equipement.html
+│   ├── actor/                    # header, onglet-*, feuille-pnj, feuille-creature
+│   └── item/                     # 7 fiches d'items
 ├── assets/                       # portraits, couverture, polices (OFL)
-└── packs/
-    ├── armes/
-    ├── vehicules/
-    ├── substances/
-    └── equipements/
+├── packs/                        # 7 compendiums LevelDB (source de vérité des données) + 5 pré-tirés JSON
+│   ├── armes/  artefacts/  competences/  equipements/
+│   └── revelations/  substances/  vehicules/
+├── test/                         # Tests Node (node --test)
+├── package.json                  # Scripts npm test / npm run lint
+└── eslint.config.mjs
 ```
+
+---
+
+## 🧪 Développement et tests
+
+Le dépôt se teste **sans installation de Foundry** (Node 22 ou plus récent) :
+
+```bash
+npm install
+npm test       # suite node --test (statique, schéma, compétences, règles)
+npm run lint   # ESLint 9
+```
+
+- `test/statique.test.js` — manifeste, syntaxe ESM, compilation des templates Handlebars, compendiums LevelDB (ids, types, images), JSON, pré-tirés, css/polices ;
+- `test/schema.test.js` — chaque champ `name="system.*"` d'un template existe dans le `TypeDataModel` correspondant ;
+- `test/competences.test.js` — helpers de `competences.js` et intégrité du compendium (111 compétences, 19 socles, 8 « au choix ») ;
+- `test/rules.test.js` et `test/jets.test.js` — règles pures de `module/rules.js` et jets de dés pilotés avec un `Roll` déterministe.
+
+Les tests et le lint tournent en CI (GitHub Actions, workflow **Tests**) à chaque push sur `main` et à chaque pull request. Le rendu des feuilles, les dialogues `DialogV2`, le drag & drop et les thèmes nécessitent une instance Foundry v14 réelle : ils ne sont pas couverts.
+
+Les compendiums de `packs/` sont la **source de vérité** des données de jeu (armes, équipements, compétences…) : le code ne les recrée plus au démarrage.
+
+### 🌐 Langue
+
+L'interface du système est **en français uniquement** : les libellés sont écrits en dur dans le code (aucune clé `game.i18n`, aucun fichier `lang/*.json`). Une traduction passerait par `game.i18n.localize()` et un fichier `lang/en.json` par exemple.
 
 ---
 
