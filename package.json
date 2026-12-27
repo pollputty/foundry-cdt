@@ -1,0 +1,17 @@
+{
+  "name": "chants-de-tindalos",
+  "version": "0.5.1",
+  "private": true,
+  "description": "Système Foundry VTT Les Chants de Tindalos — outillage de développement (tests, lint)",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/",
+    "lint": "eslint module test"
+  },
+  "devDependencies": {
+    "classic-level": "^3.0.0",
+    "eslint": "^9.39.5",
+    "globals": "^16.4.0",
+    "handlebars": "^4.7.8"
+  }
+}

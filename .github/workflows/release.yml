@@ -28,7 +28,8 @@ jobs:
       - name: Créer system.zip (system.json à la racine)
         run: |
           zip -r system.zip . \
-            -x ".git/*" ".github/*" "screenshots/*" "*.zip" "README*.md" "CHANGELOG.md" "release_notes.md" ".gitignore"
+            -x ".git/*" ".github/*" "screenshots/*" "*.zip" "README*.md" "CHANGELOG.md" "release_notes.md" ".gitignore" \
+               "package.json" "package-lock.json" "eslint.config.mjs" "node_modules/*" "test/*"
 
       - name: Extraire les notes de version depuis CHANGELOG.md
         run: |
