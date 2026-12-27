@@ -14,6 +14,11 @@ import {
   calculerGainXPFolie,
   calculerGainXPEspoir,
   calculerApplicationBlessure,
+  compterReussitesJet,
+  resoudreDesEspoir,
+  compterEchecsDefensifs,
+  appliquerDefense,
+  retraitsEspoirDefensif,
 } from "./rules.js";
 
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -1363,11 +1368,9 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
     await roll.evaluate();
     const valeurs = roll.dice[0].results.map((d) => d.result);
 
-    let echecs = valeurs.filter((v) => v < sd).length;
-    echecs += Math.floor(valeurs.filter((v) => v === 1).length / 2) * 2;
+    const echecs = compterEchecsDefensifs(valeurs, sd);
 
     const espoirValeurs = [];
-    let echifsEspoir = 0;
     if (choix.depenseEspoir) {
       let continuer = true;
       while (continuer) {
@@ -1375,12 +1378,12 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
         await d8.evaluate();
         const val = d8.total;
         espoirValeurs.push(val);
-        if (val >= 7) echifsEspoir++;
-        else continuer = false;
+        continuer = val >= 7;
       }
     }
+    const echifsEspoir = retraitsEspoirDefensif(espoirValeurs);
 
-    const echifsFinal = Math.max(0, echecs - defCarac - echifsEspoir);
+    const echifsFinal = appliquerDefense(echecs, defCarac, echifsEspoir);
 
     const desAffichage = valeurs
       .map((v) => `<span style="color:${v >= sd ? "#2d6a2d" : "#8b0000"};font-weight:bold;">${v}</span>`)
@@ -1602,9 +1605,8 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
     await roll.evaluate();
     const valeurs = roll.dice[0].results.map((d) => d.result);
 
-    let echecs = valeurs.filter((v) => v < sd).length;
-    echecs += Math.floor(valeurs.filter((v) => v === 1).length / 2) * 2;
-    const echifsFinal = Math.max(0, echecs - defCarac);
+    const echecs = compterEchecsDefensifs(valeurs, sd);
+    const echifsFinal = appliquerDefense(echecs, defCarac);
     const mort = echifsFinal >= 3;
 
     const desAffichage = valeurs
@@ -2185,34 +2187,24 @@ async function lancerDesD6(nbDes, sd, nomAction, depenseEspoir = false) {
   await roll.evaluate();
 
   const valeurs = roll.dice[0].results.map((d) => d.result);
-  const nb6 = valeurs.filter((v) => v === 6).length;
-  let reussites = valeurs.filter((v) => v >= sd).length + Math.floor(nb6 / 2);
+  let reussites = compterReussitesJet(valeurs, sd);
 
   let espoirReussites = 0;
   const espoirValeurs = [];
   let espoirBonusObtenu = false;
-  let consecutifs = 0;
 
   if (depenseEspoir && roll.dice.length > 1) {
-    const valD8 = roll.dice[1].results[0].result;
-    espoirValeurs.push(valD8);
-    if (valD8 >= sd) espoirReussites++;
-    if (valD8 >= 7) {
-      consecutifs++;
-      if (consecutifs >= 3) espoirBonusObtenu = true;
-      let continuer = true;
-      while (continuer) {
-        const d8Extra = new Roll("1d8");
-        await d8Extra.evaluate();
-        const val = d8Extra.total;
-        espoirValeurs.push(val);
-        if (val >= sd) espoirReussites++;
-        if (val >= 7) {
-          consecutifs++;
-          if (consecutifs >= 3) espoirBonusObtenu = true;
-        } else continuer = false;
-      }
+    // 1d8 explosif : relance tant que le dé fait 7 ou 8
+    espoirValeurs.push(roll.dice[1].results[0].result);
+    let continuer = espoirValeurs[0] >= 7;
+    while (continuer) {
+      const d8Extra = new Roll("1d8");
+      await d8Extra.evaluate();
+      const val = d8Extra.total;
+      espoirValeurs.push(val);
+      continuer = val >= 7;
     }
+    ({ reussites: espoirReussites, bonusObtenu: espoirBonusObtenu } = resoudreDesEspoir(espoirValeurs, sd));
     reussites += espoirReussites;
   }
 
@@ -2739,3 +2731,5 @@ async function initialiserWiki() {
   console.log("CDT | Wiki créé avec succès !");
   ui.notifications.info("📖 Wiki Les Chants de Tindalos créé ! Consultez les Journaux.");
 }
+
+export { lancerDesD6 };

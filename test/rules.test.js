@@ -167,3 +167,52 @@ test("calculerGainXPEspoir : 17 XP → 2 Espoirs, 1 XP restant", () => {
   assert.equal(r.nouvelXP, 1);
   assert.equal(r.updates["system.jauges.espoir.valeur"], 2);
 });
+
+// ------------------------------------------------
+// Jets de dés
+// ------------------------------------------------
+
+test("compterReussitesJet : dé ≥ SD = réussite, paire de 6 = +1", () => {
+  assert.equal(règles.compterReussitesJet([4, 6, 2], 4), 2);
+  assert.equal(règles.compterReussitesJet([6, 6, 1], 4), 3);
+  assert.equal(règles.compterReussitesJet([6, 6, 6, 6], 4), 6, "4 six = 4 réussites + 2 paires");
+  assert.equal(règles.compterReussitesJet([1, 2, 3], 4), 0);
+  assert.equal(règles.compterReussitesJet([2, 3], 7), 0, "SD 7 : aucun d6 ne suffit");
+});
+
+test("resoudreDesEspoir : réussites du d8, explosions et +2 Espoir à 3 explosifs", () => {
+  // d8 4 puis 2 : pas d'explosion, 4 ≥ SD 4 → 1 réussite
+  let r = règles.resoudreDesEspoir([4, 2], 4);
+  assert.deepEqual([r.reussites, r.explosifs, r.bonusObtenu], [1, 0, false]);
+
+  // 8 → 3 : un seul explosif
+  r = règles.resoudreDesEspoir([8, 3], 4);
+  assert.deepEqual([r.reussites, r.explosifs, r.bonusObtenu], [1, 1, false]);
+
+  // 7 → 8 → 8 → 2 : trois explosifs consécutifs → +2 Espoir
+  r = règles.resoudreDesEspoir([7, 8, 8, 2], 4);
+  assert.deepEqual([r.reussites, r.explosifs, r.bonusObtenu], [3, 3, true]);
+
+  // SD 7 : seuls 7 et 8 réussissent
+  r = règles.resoudreDesEspoir([6, 8, 7, 2], 7);
+  assert.deepEqual([r.reussites, r.explosifs, r.bonusObtenu], [2, 0, false]);
+});
+
+test("compterEchecsDefensifs : dé < SD = échec, paire de 1 = +2 échecs", () => {
+  assert.equal(règles.compterEchecsDefensifs([4, 5, 6], 4), 0);
+  assert.equal(règles.compterEchecsDefensifs([3, 2, 4], 4), 2);
+  assert.equal(règles.compterEchecsDefensifs([1, 1, 4], 4), 4, "2 échecs (1,1) + 2 (paire de 1)");
+  assert.equal(règles.compterEchecsDefensifs([1, 1, 1, 1, 5], 4), 8, "4 échecs + 2 paires × 2");
+  assert.equal(règles.compterEchecsDefensifs([1, 2, 5], 4), 2, "un 1 isolé ne surenchérit pas");
+});
+
+test("appliquerDefense : soustrait Défense et retraits, plancher à 0", () => {
+  assert.equal(règles.appliquerDefense(5, 1, 1), 3);
+  assert.equal(règles.appliquerDefense(2, 2, 0), 0);
+  assert.equal(règles.appliquerDefense(1, 2, 3), 0);
+});
+
+test("retraitsEspoirDefensif : chaque d8 ≥ 7 retire 1 échec", () => {
+  assert.equal(règles.retraitsEspoirDefensif([7, 8, 3, 1]), 2);
+  assert.equal(règles.retraitsEspoirDefensif([]), 0);
+});

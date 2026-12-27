@@ -234,3 +234,53 @@ export function calculerGainXPEspoir(system, montant = 1) {
 
   return { updates, bonusEspoir, nouvelXP };
 }
+
+// ------------------------------------------------
+// JETS DE DÉS
+// ------------------------------------------------
+
+/**
+ * Réussites d'un jet de dé(s) de base : chaque dé ≥ SD compte 1 réussite,
+ * et chaque paire de 6 ajoute 1 réussite bonus.
+ */
+export function compterReussitesJet(valeurs, sd) {
+  const nb6 = valeurs.filter((v) => v === 6).length;
+  return valeurs.filter((v) => v >= sd).length + Math.floor(nb6 / 2);
+}
+
+/**
+ * Dé d'Espoir (1d8 explosif) : une suite de valeurs de d8 (relances 7-8 incluses).
+ * Chaque dé ≥ SD = 1 réussite ; 3 explosifs consécutifs (7-8) ou plus = +2 Espoir.
+ */
+export function resoudreDesEspoir(valeurs, sd) {
+  let consecutifs = 0;
+  for (const v of valeurs) {
+    if (v >= 7) consecutifs++;
+    else break;
+  }
+  return {
+    reussites: valeurs.filter((v) => v >= sd).length,
+    explosifs: consecutifs,
+    bonusObtenu: consecutifs >= 3,
+  };
+}
+
+/**
+ * Échecs d'un jet défensif : chaque dé < SD = 1 échec, et chaque paire de 1
+ * ajoute 2 échecs supplémentaires (les 1 sont catastrophiques).
+ */
+export function compterEchecsDefensifs(valeurs, sd) {
+  let echecs = valeurs.filter((v) => v < sd).length;
+  echecs += Math.floor(valeurs.filter((v) => v === 1).length / 2) * 2;
+  return echecs;
+}
+
+/** Échecs restants après soustraction de la Défense et des retraits (Espoir, etc.). */
+export function appliquerDefense(echecs, defense, retraits = 0) {
+  return Math.max(0, echecs - defense - retraits);
+}
+
+/** Dé d'Espoir au jet défensif : chaque d8 ≥ 7 retire 1 échec. */
+export function retraitsEspoirDefensif(valeurs) {
+  return valeurs.filter((v) => v >= 7).length;
+}
