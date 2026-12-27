@@ -207,36 +207,65 @@ async function gagnerXPEspoir(acteur, montant = 1) {
 // DIALOGUES
 // ================================================
 
-async function ouvrirDialogueJet(nomAction, nbDesBase, sd, cout, espoir, desMilieuBonus = 0) {
+/**
+ * Boîte de dialogue de jet commune à tous les jets (DialogV2).
+ * - mode "bonus"   : dés bonus payés en Réserve (max 2), dés MJ, dé d'Espoir ;
+ * - mode "retrait" : dés en moins payés en Réserve (jet défensif), dés MJ, dé d'Espoir.
+ * Renvoie { lancer: false } si annulée, sinon les choix saisis.
+ */
+async function dialogueDeJet({
+  titre,
+  action,
+  infoHtml,
+  nbDesBase,
+  sd,
+  cout,
+  espoir = 0,
+  reserve = 0,
+  desMilieuBonus = 0,
+  mode = "bonus",
+  maxBonus = 2,
+  labelEspoir = "🕯️ Dépenser 1 point d'Espoir (1d8 explosif)",
+  labelConfirmer = "🎲 Lancer",
+}) {
+  const retrait = mode === "retrait";
+  const controleDes = retrait
+    ? `<div class="dialogue-ligne">
+            <label>Dés en moins (coût Réserve : ${cout} par dé)</label>
+            <input type="number" id="des-reserve" value="0" min="0"
+                   max="${Math.floor(reserve / cout)}" />
+          </div>`
+    : `<div class="dialogue-ligne">
+            <label>Dés bonus (coût Réserve : ${cout} par dé, max ${maxBonus})</label>
+            <input type="number" id="des-bonus" value="0" min="0" max="${maxBonus}" />
+          </div>`;
+  const totalInitial = retrait ? nbDesBase : nbDesBase + desMilieuBonus;
+
   const contenu = `
       <div class="cdt-dialogue-jet">
         <div class="dialogue-info">
-          <div class="dialogue-action">🎲 ${echapper(nomAction)}</div>
+          <div class="dialogue-action">${action}</div>
           <div class="dialogue-base">
-            Dés de base : <b>${nbDesBase}</b> — Seuil : <b>${sd}+</b>
-            ${desMilieuBonus > 0 ? `<br>Dés de milieu : <b>+${desMilieuBonus}</b>` : ""}
+            ${infoHtml}
           </div>
         </div>
         <div class="dialogue-options">
+          ${controleDes}
           <div class="dialogue-ligne">
-            <label>Dés bonus (coût Réserve : ${cout} par dé, max 2)</label>
-            <input type="number" id="des-bonus" value="0" min="0" max="2" />
-          </div>
-          <div class="dialogue-ligne">
-            <label>Dés bonus du MJ</label>
+            <label>Dés bonus du MJ${retrait ? " (situation difficile)" : ""}</label>
             <input type="number" id="des-mj" value="0" min="0" max="10" />
           </div>
           <div class="dialogue-ligne">
-            <label>🕯️ Dépenser 1 point d'Espoir (1d8 explosif)
+            <label>${labelEspoir}
               — Espoir disponible : <b>${espoir}</b></label>
             <input type="checkbox" id="espoir-check"
                    ${espoir <= 0 ? "disabled" : ""} />
           </div>
           <div class="dialogue-total">
-            Total : <span id="total-des">${nbDesBase + desMilieuBonus}</span> dés
-            <span id="espoir-label" style="display:none;color:#8b4513;">
+            Total : <span id="total-des">${totalInitial}</span> dés
+            ${retrait ? "" : `<span id="espoir-label" style="display:none;color:#8b4513;">
               + 1d8 ✨
-            </span>
+            </span>`}
           </div>
         </div>
       </div>
@@ -244,19 +273,23 @@ async function ouvrirDialogueJet(nomAction, nbDesBase, sd, cout, espoir, desMili
 
   const resultat = await foundry.applications.api.DialogV2.wait({
     classes: ["cdt-dialog"],
-    window: { title: `Jet — ${nomAction}` },
+    window: { title: titre },
     content: contenu,
     buttons: [
       {
         action: "lancer",
-        label: "🎲 Lancer",
+        label: labelConfirmer,
         default: true,
         callback: (event, button) => {
           const html = button.form;
-          const desBonus = Number(html.querySelector("#des-bonus").value) || 0;
           const desMJ = Number(html.querySelector("#des-mj").value) || 0;
           const espoirCheck = html.querySelector("#espoir-check");
           const depenseEspoir = espoirCheck ? espoirCheck.checked : false;
+          if (retrait) {
+            const desReserve = Number(html.querySelector("#des-reserve").value) || 0;
+            return { lancer: true, desReserve, desMJ, depenseEspoir };
+          }
+          const desBonus = Number(html.querySelector("#des-bonus").value) || 0;
           return { lancer: true, desBonus, desMJ, depenseEspoir };
         },
       },
@@ -269,14 +302,22 @@ async function ouvrirDialogueJet(nomAction, nbDesBase, sd, cout, espoir, desMili
     render: (event, dialog) => {
       const html = dialog.element;
       const majTotal = () => {
-        const bonus = Number(html.querySelector("#des-bonus").value) || 0;
         const mj = Number(html.querySelector("#des-mj").value) || 0;
-        html.querySelector("#total-des").textContent = nbDesBase + desMilieuBonus + bonus + mj;
         const espCheck = html.querySelector("#espoir-check").checked;
-        html.querySelector("#espoir-label").style.display = espCheck ? "" : "none";
+        let total;
+        if (retrait) {
+          const res = Number(html.querySelector("#des-reserve").value) || 0;
+          total = Math.max(1, nbDesBase - res - (espCheck ? 1 : 0) + mj);
+        } else {
+          const bonus = Number(html.querySelector("#des-bonus").value) || 0;
+          total = nbDesBase + desMilieuBonus + bonus + mj;
+          html.querySelector("#espoir-label").style.display = espCheck ? "" : "none";
+        }
+        html.querySelector("#total-des").textContent = total;
       };
-      html.querySelector("#des-bonus").addEventListener("input", majTotal);
-      html.querySelector("#des-mj").addEventListener("input", majTotal);
+      for (const selecteur of ["#des-bonus", "#des-reserve", "#des-mj"]) {
+        html.querySelector(selecteur)?.addEventListener("input", majTotal);
+      }
       html.querySelector("#espoir-check").addEventListener("change", majTotal);
     },
     rejectClose: false,
@@ -285,161 +326,41 @@ async function ouvrirDialogueJet(nomAction, nbDesBase, sd, cout, espoir, desMili
   return resultat ?? { lancer: false };
 }
 
-async function ouvrirDialogueJetDefensif(nbDesBase, sd, defCarac, espoir, reserve, cout) {
-  const contenu = `
-      <div class="cdt-dialogue-jet">
-        <div class="dialogue-info">
-          <div class="dialogue-action">🛡️ Jet Défensif</div>
-          <div class="dialogue-base">
-            Dés de base : <b>${nbDesBase}</b> — Seuil : <b>${sd}+</b><br>
-            Défense VIG : <b>${defCarac}</b> échec(s) retiré(s)
-          </div>
-        </div>
-        <div class="dialogue-options">
-          <div class="dialogue-ligne">
-            <label>Dés en moins (coût Réserve : ${cout} par dé)</label>
-            <input type="number" id="des-reserve" value="0" min="0"
-                   max="${Math.floor(reserve / cout)}" />
-          </div>
-          <div class="dialogue-ligne">
-            <label>Dés bonus du MJ (situation difficile)</label>
-            <input type="number" id="des-mj" value="0" min="0" max="10" />
-          </div>
-          <div class="dialogue-ligne">
-            <label>🕯️ Dépenser 1 Espoir (retire 1 dé + 1d8 explosif)
-              — Espoir disponible : <b>${espoir}</b></label>
-            <input type="checkbox" id="espoir-check"
-                   ${espoir <= 0 ? "disabled" : ""} />
-          </div>
-          <div class="dialogue-total">
-            Total : <span id="total-des">${nbDesBase}</span> dés
-          </div>
-        </div>
-      </div>
-    `;
-
-  const resultat = await foundry.applications.api.DialogV2.wait({
-    classes: ["cdt-dialog"],
-    window: { title: "Jet Défensif" },
-    content: contenu,
-    buttons: [
-      {
-        action: "lancer",
-        label: "🛡️ Lancer",
-        default: true,
-        callback: (event, button) => {
-          const html = button.form;
-          const desReserve = Number(html.querySelector("#des-reserve").value) || 0;
-          const desMJ = Number(html.querySelector("#des-mj").value) || 0;
-          const espoirCheck = html.querySelector("#espoir-check");
-          const depenseEspoir = espoirCheck ? espoirCheck.checked : false;
-          return { lancer: true, desReserve, desMJ, depenseEspoir };
-        },
-      },
-      {
-        action: "annuler",
-        label: "Annuler",
-        callback: () => ({ lancer: false }),
-      },
-    ],
-    render: (event, dialog) => {
-      const html = dialog.element;
-      const majTotal = () => {
-        const res = Number(html.querySelector("#des-reserve").value) || 0;
-        const mj = Number(html.querySelector("#des-mj").value) || 0;
-        const esp = html.querySelector("#espoir-check").checked ? 1 : 0;
-        html.querySelector("#total-des").textContent = Math.max(1, nbDesBase - res - esp + mj);
-      };
-      html.querySelector("#des-reserve").addEventListener("input", majTotal);
-      html.querySelector("#des-mj").addEventListener("input", majTotal);
-      html.querySelector("#espoir-check").addEventListener("change", majTotal);
-    },
-    rejectClose: false,
+async function ouvrirDialogueJet(nomAction, nbDesBase, sd, cout, espoir, desMilieuBonus = 0) {
+  return dialogueDeJet({
+    titre: `Jet — ${nomAction}`,
+    action: `🎲 ${echapper(nomAction)}`,
+    infoHtml: `Dés de base : <b>${nbDesBase}</b> — Seuil : <b>${sd}+</b>
+            ${desMilieuBonus > 0 ? `<br>Dés de milieu : <b>+${desMilieuBonus}</b>` : ""}`,
+    nbDesBase, sd, cout, espoir, desMilieuBonus,
   });
+}
 
-  return resultat ?? { lancer: false };
+async function ouvrirDialogueJetDefensif(nbDesBase, sd, defCarac, espoir, reserve, cout) {
+  return dialogueDeJet({
+    titre: "Jet Défensif",
+    action: "🛡️ Jet Défensif",
+    infoHtml: `Dés de base : <b>${nbDesBase}</b> — Seuil : <b>${sd}+</b><br>
+            Défense VIG : <b>${defCarac}</b> échec(s) retiré(s)`,
+    nbDesBase, sd, cout, espoir, reserve,
+    mode: "retrait",
+    labelEspoir: "🕯️ Dépenser 1 Espoir (retire 1 dé + 1d8 explosif)",
+    labelConfirmer: "🛡️ Lancer",
+  });
 }
 
 async function ouvrirDialogueAttaque(arme, caracVal, sd, espoir, reserve, cout) {
   const typeLabel = arme.type === "corpsacorps"
     ? "Corps-à-corps (VIG)" : "Distance (AGI)";
-
-  const contenu = `
-      <div class="cdt-dialogue-jet">
-        <div class="dialogue-info">
-          <div class="dialogue-action">⚔️ ${echapper(arme.nom || "Attaque")}</div>
-          <div class="dialogue-base">
-            Type : <b>${typeLabel}</b><br>
+  return dialogueDeJet({
+    titre: `Attaque — ${arme.nom || "Arme"}`,
+    action: `⚔️ ${echapper(arme.nom || "Attaque")}`,
+    infoHtml: `Type : <b>${typeLabel}</b><br>
             Dés de base : <b>${caracVal}</b> — Seuil : <b>${sd}+</b><br>
-            Blessure : <b>${echapper(arme.blessure)}</b> — Létalité : <b>${echapper(arme.letalite)}</b>
-          </div>
-        </div>
-        <div class="dialogue-options">
-          <div class="dialogue-ligne">
-            <label>Dés bonus (coût Réserve : ${cout} par dé, max 2)</label>
-            <input type="number" id="des-bonus" value="0" min="0" max="2" />
-          </div>
-          <div class="dialogue-ligne">
-            <label>Dés bonus du MJ</label>
-            <input type="number" id="des-mj" value="0" min="0" max="10" />
-          </div>
-          <div class="dialogue-ligne">
-            <label>🕯️ Dépenser 1 Espoir (1d8 explosif)
-              — Espoir disponible : <b>${espoir}</b></label>
-            <input type="checkbox" id="espoir-check"
-                   ${espoir <= 0 ? "disabled" : ""} />
-          </div>
-          <div class="dialogue-total">
-            Total : <span id="total-des">${caracVal}</span> dés
-            <span id="espoir-label" style="display:none;color:#8b4513;">
-              + 1d8 ✨
-            </span>
-          </div>
-        </div>
-      </div>
-    `;
-
-  const resultat = await foundry.applications.api.DialogV2.wait({
-    classes: ["cdt-dialog"],
-    window: { title: `Attaque — ${arme.nom || "Arme"}` },
-    content: contenu,
-    buttons: [
-      {
-        action: "lancer",
-        label: "⚔️ Attaquer",
-        default: true,
-        callback: (event, button) => {
-          const html = button.form;
-          const desBonus = Number(html.querySelector("#des-bonus").value) || 0;
-          const desMJ = Number(html.querySelector("#des-mj").value) || 0;
-          const espoirCheck = html.querySelector("#espoir-check");
-          const depenseEspoir = espoirCheck ? espoirCheck.checked : false;
-          return { lancer: true, desBonus, desMJ, depenseEspoir };
-        },
-      },
-      {
-        action: "annuler",
-        label: "Annuler",
-        callback: () => ({ lancer: false }),
-      },
-    ],
-    render: (event, dialog) => {
-      const html = dialog.element;
-      const majTotal = () => {
-        const bonus = Number(html.querySelector("#des-bonus").value) || 0;
-        const mj = Number(html.querySelector("#des-mj").value) || 0;
-        html.querySelector("#total-des").textContent = caracVal + bonus + mj;
-        const espCheck = html.querySelector("#espoir-check").checked;
-        html.querySelector("#espoir-label").style.display = espCheck ? "" : "none";
-      };
-      html.querySelector("#des-bonus").addEventListener("input", majTotal);
-      html.querySelector("#des-mj").addEventListener("input", majTotal);
-      html.querySelector("#espoir-check").addEventListener("change", majTotal);
-    },
-    rejectClose: false,
+            Blessure : <b>${echapper(arme.blessure)}</b> — Létalité : <b>${echapper(arme.letalite)}</b>`,
+    nbDesBase: caracVal, sd, cout, espoir, reserve,
+    labelConfirmer: "⚔️ Attaquer",
   });
-
-  return resultat ?? { lancer: false };
 }
 
 // --- INITIALISATION DU SYSTÈME ---
