@@ -112,13 +112,6 @@
       }
     }
   ],
-  "languages": [
-    {
-      "lang": "fr",
-      "name": "Français",
-      "path": "lang/fr.json"
-    }
-  ],
   "socket": false,
   "url": "https://github.com/magisterphamtom/chants-de-tindalos",
   "manifest": "https://github.com/magisterphamtom/chants-de-tindalos/releases/latest/download/system.json",
