@@ -1484,7 +1484,8 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
       const palier = calculerPalierPLP(tension);
       const palierFinal = roll.total === 1 ? Math.min(palier + 1, 4) : palier;
       await piocherCartePLP(palierFinal, this.actor);
-      await gagnerXPFolie(this.actor, 1);
+      // 1 naturel : +2 XP Folie au total (déjà accordés ci-dessus), pas +3
+      if (roll.total !== 1) await gagnerXPFolie(this.actor, 1);
     }
   }
 
