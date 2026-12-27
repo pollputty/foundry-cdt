@@ -10,7 +10,7 @@ import { installFoundryStub } from "./helpers/foundry-stub.js";
 import { RACINE } from "./helpers/repo.js";
 
 installFoundryStub();
-const { lancerDesD6 } = await import(pathToFileURL(path.join(RACINE, "module/chants-de-tindalos.js")).href);
+const { lancerDesD6, CdTFeuillePersonnage } = await import(pathToFileURL(path.join(RACINE, "module/chants-de-tindalos.js")).href);
 
 /**
  * Remplace globalThis.Roll par une version qui consomme une file de scénarios :
@@ -103,4 +103,103 @@ test("lancerDesD6 : SD 6 sur d8 explosif (8 → 1)", async () => {
   assert.equal(r.espoirReussites, 1);
   assert.equal(r.reussites, 1);
   assert.equal(r.espoirBonusObtenu, false);
+});
+
+// ------------------------------------------------
+// Jets défensifs câblés : intoxication et arrêt cardiaque
+// ------------------------------------------------
+
+/** Acteur minimal : VIG 3 (défense 1), socle Survie 2, SD 3. */
+function acteurDefensif() {
+  const updates = [];
+  return {
+    updates,
+    actor: {
+      system: {
+        seuilDifficulte: 3,
+        caracteristiques: { vigueur: { valeur: 3, defense: 1 } },
+        jauges: { tension: { valeur: 5 }, reserve: { valeur: 5, max: 10 } },
+        variables: { maitrise: 0 },
+        malusSD: 0,
+      },
+      items: [
+        { type: "competence", name: "Survie", system: { categorie: "socle", cle: "survie", valeur: 2 } },
+      ],
+      update: async (u) => { updates.push(u); },
+    },
+  };
+}
+
+/** Exécute une méthode de fiche avec DialogV2.wait et ChatMessage.create simulés. */
+async function avecDialogue(doses, methode, thisArg, ...args) {
+  const dialogOrig = globalThis.foundry.applications.api.DialogV2.wait;
+  const chatOrig = globalThis.ChatMessage.create;
+  const messages = [];
+  globalThis.foundry.applications.api.DialogV2.wait = async () => (doses === null ? null : { doses });
+  globalThis.ChatMessage.create = async (m) => { messages.push(m); return {}; };
+  try {
+    await methode.call(thisArg, ...args);
+  } finally {
+    globalThis.foundry.applications.api.DialogV2.wait = dialogOrig;
+    globalThis.ChatMessage.create = chatOrig;
+  }
+  return messages;
+}
+
+const substanceAlcool = {
+  name: "Alcool",
+  system: {
+    seuilSurdose: 1, effetTension: 1, effetReserve: "", effetSommeil: 0, effetSpecial: "",
+    intoReserve: 0, intoMaitrise: 0, intoSD: 0, intoSpecial: "",
+  },
+};
+
+test("_consommerSubstance : 1 dé par dose, puis retrait de la défense VIG et du socle Survie", async () => {
+  const { actor, updates } = acteurDefensif();
+  const verifier = installerDes([[1, 1, 1]]); // 3 doses → 3d6
+  const messages = await avecDialogue(3, CdTFeuillePersonnage.prototype._consommerSubstance, {
+    actor,
+  }, substanceAlcool);
+  verifier();
+  // [1,1,1] SD 3 : 3 échecs + 2 (une paire de 1) = 5 ; retraits 1 (défense) + 2 (Survie) = 3 → 2 échecs
+  // seuil de surdose 1 → intoxiqué
+  assert.equal(messages.length, 1);
+  assert.match(messages[0].content, /3d6/);
+  assert.match(messages[0].content, /Échecs : <b>5<\/b> - Défense VIG : <b>1<\/b> - Survie : <b>2<\/b>\s*= <b>2<\/b>/);
+  assert.match(messages[0].content, /Intoxiqué/);
+  // Effet immédiat × 3 doses : Tension 5 + 3 = 8
+  assert.equal(updates[0]["system.jauges.tension.valeur"], 8);
+});
+
+test("_consommerSubstance : une dose unique n'intoxique jamais à VIG 3 (option A du Manuel)", async () => {
+  const { actor } = acteurDefensif();
+  const verifier = installerDes([[1]]); // 1 dose → 1d6
+  const messages = await avecDialogue(1, CdTFeuillePersonnage.prototype._consommerSubstance, {
+    actor,
+  }, substanceAlcool);
+  verifier();
+  // 1 échec − défense 1 = 0 → sous le seuil 1
+  assert.match(messages[0].content, /1d6/);
+  assert.match(messages[0].content, /Pas d'intoxication/);
+});
+
+test("_consommerSubstance : annuler la boîte de dialogue ne lance rien", async () => {
+  const { actor } = acteurDefensif();
+  const messages = await avecDialogue(null, CdTFeuillePersonnage.prototype._consommerSubstance, {
+    actor,
+  }, substanceAlcool);
+  assert.equal(messages.length, 0);
+});
+
+test("_arretCardiaque : 2d6 au tour 1, retrait de la défense VIG et du socle Survie", async () => {
+  const { actor } = acteurDefensif();
+  const verifier = installerDes([[1, 1]]);
+  const messages = await avecDialogue(1, CdTFeuillePersonnage.prototype._arretCardiaque, {
+    actor,
+  }, 1);
+  verifier();
+  // [1,1] : 2 échecs + 2 (paire de 1) = 4 ; retraits 1 + 2 = 3 → 1 échec, pas de mort
+  assert.match(messages[0].content, /2d6/);
+  assert.match(messages[0].content, /Échecs : <b>4<\/b> - Défense : <b>1<\/b>\s*- Survie : <b>2<\/b>\s*= <b>1<\/b>/);
+  assert.match(messages[0].content, /Survie ! Prochain tour : 3d6/);
 });

@@ -4,7 +4,7 @@
 // ================================================
 
 import { PersonnageDataModel, PNJDataModel, CreatureDataModel, ArmeDataModel, EquipementDataModel, VehiculeDataModel, SubstanceDataModel, ArtefactDataModel, RevelationDataModel } from "./datamodels.js";
-import { CDT_CARACS, regrouperCompetences, calculerDesCompetence, libelleCompetence } from "./competences.js";
+import { CDT_CARACS, regrouperCompetences, calculerDesCompetence, libelleCompetence, pointsDefensifsCompetences } from "./competences.js";
 import {
   CARTES_PLP,
   LABELS_MILIEUX,
@@ -16,8 +16,7 @@ import {
   calculerApplicationBlessure,
   compterReussitesJet,
   resoudreDesEspoir,
-  compterEchecsDefensifs,
-  appliquerDefense,
+  resoudreJetDefensif,
   retraitsEspoirDefensif,
   resoudreJetArcanes,
   resoudreNuitSommeil,
@@ -1291,8 +1290,6 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
     await roll.evaluate();
     const valeurs = roll.dice[0].results.map((d) => d.result);
 
-    const echecs = compterEchecsDefensifs(valeurs, sd);
-
     const espoirValeurs = [];
     if (choix.depenseEspoir) {
       let continuer = true;
@@ -1306,7 +1303,9 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
     }
     const echifsEspoir = retraitsEspoirDefensif(espoirValeurs);
 
-    const echifsFinal = appliquerDefense(echecs, defCarac, echifsEspoir);
+    const { echecs, echecsFinaux: echifsFinal } = resoudreJetDefensif({
+      valeurs, sd, defense: defCarac, retraitsEspoir: echifsEspoir,
+    });
 
     const desAffichage = valeurs
       .map((v) => `<span style="color:${v >= sd ? "#2d6a2d" : "#8b0000"};font-weight:bold;">${v}</span>`)
@@ -1434,53 +1433,98 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
     const s = item.system;
     const actor = this.actor;
     const system = actor.system;
+    const sd = system.seuilDifficulte ?? 3;
 
-    // Appliquer l'effet immédiat
+    // Manuel p. 115 : « Chaque dose consommée ajoute 1D de difficulté au jet » —
+    // un seul jet défensif par épisode de consommation, avec 1 dé par dose.
+    const saisie = await foundry.applications.api.DialogV2.wait({
+      classes: ["cdt-dialog"],
+      window: { title: `Consommer — ${item.name}` },
+      content: `
+        <div class="cdt-dialogue-jet">
+          <div class="dialogue-info">
+            <div class="dialogue-action">💊 ${echapper(item.name)}</div>
+            <div class="dialogue-base">
+              Seuil de surdose : <b>${s.seuilSurdose}</b> échec(s) — SD <b>${sd}+</b><br>
+              Jet défensif [Vig▶Survie] : 1 dé par dose consommée, puis retrait de la
+              valeur défensive de VIG et des points de Survie.
+            </div>
+          </div>
+          <div class="dialogue-options">
+            <div class="dialogue-ligne">
+              <label>Doses consommées dans cet épisode</label>
+              <input type="number" id="nb-doses" value="1" min="1" max="20" />
+            </div>
+          </div>
+        </div>`,
+      buttons: [
+        {
+          action: "consommer",
+          label: "💉 Consommer",
+          default: true,
+          callback: (event, button) => ({
+            doses: Math.max(1, Number(button.form.querySelector("#nb-doses").value) || 1),
+          }),
+        },
+        { action: "annuler", label: "Annuler", callback: () => null },
+      ],
+    });
+    if (!saisie) return;
+    const doses = saisie.doses;
+
+    // Appliquer l'effet immédiat (une fois par dose)
     const updates = {};
     const tensions = [];
     const notes = [];
 
     // Tension
     if (s.effetTension !== 0) {
-      const nvTension = Math.max(0, Math.min(20, (system.jauges.tension.valeur ?? 0) + s.effetTension));
+      const nvTension = Math.max(0, Math.min(20, (system.jauges.tension.valeur ?? 0) + s.effetTension * doses));
       updates["system.jauges.tension.valeur"] = nvTension;
-      tensions.push(`Tension ${s.effetTension > 0 ? "+" : ""}${s.effetTension} → ${nvTension}`);
+      tensions.push(`Tension ${s.effetTension > 0 ? "+" : ""}${s.effetTension * doses} → ${nvTension}`);
     }
 
     // Réserve (peut être un dé ex: "1d6")
     if (s.effetReserve) {
       if (s.effetReserve.includes("d")) {
-        const roll = new Roll(s.effetReserve);
-        await roll.evaluate();
-        const nvReserve = Math.min(system.jauges.reserve.max, (system.jauges.reserve.valeur ?? 0) + roll.total);
+        let total = 0;
+        for (let i = 0; i < doses; i++) {
+          const roll = new Roll(s.effetReserve);
+          await roll.evaluate();
+          total += roll.total;
+        }
+        const nvReserve = Math.min(system.jauges.reserve.max, (system.jauges.reserve.valeur ?? 0) + total);
         updates["system.jauges.reserve.valeur"] = nvReserve;
-        notes.push(`Réserve +${roll.total} (${echapper(s.effetReserve)}) → ${nvReserve}`);
+        notes.push(`Réserve +${total} (${echapper(s.effetReserve)}${doses > 1 ? ` × ${doses}` : ""}) → ${nvReserve}`);
       } else {
         const val = Number(s.effetReserve);
         if (!isNaN(val)) {
-          const nvReserve = Math.max(0, Math.min(system.jauges.reserve.max, (system.jauges.reserve.valeur ?? 0) + val));
+          const nvReserve = Math.max(0, Math.min(system.jauges.reserve.max, (system.jauges.reserve.valeur ?? 0) + val * doses));
           updates["system.jauges.reserve.valeur"] = nvReserve;
-          notes.push(`Réserve ${val > 0 ? "+" : ""}${val} → ${nvReserve}`);
+          notes.push(`Réserve ${val > 0 ? "+" : ""}${val * doses} → ${nvReserve}`);
         }
       }
     }
 
-    if (s.effetSommeil !== 0) notes.push(`Sommeil ${s.effetSommeil > 0 ? "+" : ""}${s.effetSommeil}`);
+    if (s.effetSommeil !== 0) notes.push(`Sommeil ${s.effetSommeil > 0 ? "+" : ""}${s.effetSommeil * doses}`);
     if (s.effetSpecial) notes.push(echapper(s.effetSpecial));
 
     if (Object.keys(updates).length > 0) await actor.update(updates);
 
-    // Jet défensif contre intoxication [Vig▶Survie]
-    const vig = system.caracteristiques?.vigueur?.valeur ?? 1;
-    const roll = new Roll(`${vig}d6`);
+    // Jet défensif contre intoxication [Vig▶Survie] (Manuel p. 115)
+    const vig = system.caracteristiques?.vigueur;
+    const defCarac = vig?.defense ?? 1;
+    const ptsSurvie = pointsDefensifsCompetences(actor, { socle: "survie" });
+    const roll = new Roll(`${doses}d6`);
     await roll.evaluate();
-    const sd = system.seuilDifficulte ?? 3;
-    const valeurs = roll.dice[0].results.map(d => d.result);
-    const echecs = valeurs.filter(v => v < sd).length;
-    const intoxique = echecs >= s.seuilSurdose;
+    const valeurs = roll.dice[0].results.map((d) => d.result);
+    const { echecs, echecsFinaux } = resoudreJetDefensif({
+      valeurs, sd, defense: defCarac, pointsSocle: ptsSurvie.socle,
+    });
+    const intoxique = echecsFinaux >= s.seuilSurdose;
 
     const desAff = valeurs
-      .map(v => `<span style="color:${v >= sd ? "#2d6a2d" : "#8b0000"};font-weight:bold;">${v}</span>`)
+      .map((v) => `<span style="color:${v >= sd ? "#2d6a2d" : "#8b0000"};font-weight:bold;">${v}</span>`)
       .join(" | ");
 
     let intoAff = "";
@@ -1498,14 +1542,16 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
 
     await ChatMessage.create({
       speaker: ChatMessage.getSpeaker({ actor }),
+      rolls: [roll],
       content: `
         <div style="background:#f4e0ff;border:1px solid #8b2d8b;padding:8px;border-radius:4px;">
-          <b>💊 ${echapper(item.name)}</b><br>
+          <b>💊 ${echapper(item.name)}</b>${doses > 1 ? ` — ${doses} doses` : ""}<br>
           ${tensions.join("<br>")}<br>
           ${notes.join("<br>")}
           <hr style="border-color:#d090d0;margin:6px 0;">
-          Jet défensif VIG (${vig}d6, SD ${sd}+) : ${desAff}<br>
-          Échecs : <b>${echecs}</b> / Seuil : <b>${s.seuilSurdose}</b><br>
+          Jet défensif [Vig▶Survie] (${doses}d6, SD ${sd}+) : ${desAff}<br>
+          Échecs : <b>${echecs}</b> - Défense VIG : <b>${defCarac}</b> - Survie : <b>${ptsSurvie.socle}</b>
+          = <b>${echecsFinaux}</b> / Seuil : <b>${s.seuilSurdose}</b><br>
           ${intoxique
             ? `<b style="color:#8b0000;">⚠️ Intoxiqué !</b>`
             : `<span style="color:#2d6a2d;">✅ Pas d'intoxication</span>`}
@@ -1528,8 +1574,10 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
     await roll.evaluate();
     const valeurs = roll.dice[0].results.map((d) => d.result);
 
-    const echecs = compterEchecsDefensifs(valeurs, sd);
-    const echifsFinal = appliquerDefense(echecs, defCarac);
+    const ptsSurvie = pointsDefensifsCompetences(this.actor, { socle: "survie" });
+    const { echecs, echecsFinaux: echifsFinal } = resoudreJetDefensif({
+      valeurs, sd, defense: defCarac, pointsSocle: ptsSurvie.socle,
+    });
     const mort = echifsFinal >= 3;
 
     const desAffichage = valeurs
@@ -1545,6 +1593,7 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
           <b style="font-size:1.1em;">💀 Arrêt Cardiaque — Tour ${tourActuel}</b><br>
           Jet défensif VIG (${nbDes}d6) : ${desAffichage}<br>
           Échecs : <b>${echecs}</b> - Défense : <b>${defCarac}</b>
+          - Survie : <b>${ptsSurvie.socle}</b>
           = <b>${echifsFinal}</b> échec(s)<br>
           ${mort
             ? `<b style="color:#8b0000;font-size:1.1em;">💀 LE PERSONNAGE MEURT !</b>`
@@ -2613,4 +2662,4 @@ async function initialiserWiki() {
   ui.notifications.info("📖 Wiki Les Chants de Tindalos créé ! Consultez les Journaux.");
 }
 
-export { lancerDesD6 };
+export { lancerDesD6, CdTFeuillePersonnage };

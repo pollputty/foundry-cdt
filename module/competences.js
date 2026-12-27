@@ -216,6 +216,32 @@ function calculerDesCompetence(actor, item) {
 }
 
 /**
+ * Points de compétence qui retirent des échecs sur un jet défensif
+ * (Manuel p. 60 : « chaque point de compétence (socle et spécialité) liée au
+ * jet permet de retirer un échec »). Le socle nommé compte toujours ; une
+ * spécialité ne compte que si elle est nommée explicitement (p. 62 : « Courir »,
+ * « Automobile ») — jamais par défaut.
+ * @param {Actor} actor
+ * @param {{ socle?: string, specialite?: string }} [cibles] clés (ex. "survie")
+ * @returns {{ socle: number, specialite: number, total: number }}
+ */
+function pointsDefensifsCompetences(actor, { socle = "", specialite = "" } = {}) {
+  const items = (actor.items ?? []).filter((i) => i.type === "competence");
+  let ptsSocle = 0;
+  let ptsSpecialite = 0;
+  if (socle) {
+    const item = items.find((i) => i.system.categorie === "socle" && cleSocle(i) === socle);
+    ptsSocle = item?.system.valeur ?? 0;
+  }
+  if (specialite) {
+    const item = items.find((i) => i.system.categorie !== "socle"
+      && (i.system.cle === specialite || slugCompetence(i.name) === specialite));
+    ptsSpecialite = item?.system.valeur ?? 0;
+  }
+  return { socle: ptsSocle, specialite: ptsSpecialite, total: ptsSocle + ptsSpecialite };
+}
+
+/**
  * Ajoute à un acteur des compétences du compendium à partir de leurs noms.
  * Les doublons (même nom déjà présent) sont ignorés.
  * @param {Actor} actor
@@ -401,6 +427,7 @@ export {
   libelleCompetence,
   regrouperCompetences,
   calculerDesCompetence,
+  pointsDefensifsCompetences,
   ajouterCompetencesParNoms,
   normaliserNomCompetence,
   itemsDepuisCompetencesLegacy,

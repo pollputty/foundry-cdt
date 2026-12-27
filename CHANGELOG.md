@@ -3,6 +3,9 @@
 ## Non publié
 
 ### Corrections
+- **Jet défensif** : les points de compétence liés au jet (socle nommé, spécialité nommée — Manuel p. 60) retirent désormais des échecs ; auparavant seul le jet défensif de fiche existait et ne retirait que la valeur défensive de la caractéristique. Un helper unique (`resoudreJetDefensif`) sert tous les jets défensifs.
+- **Intoxication** : le jet est maintenant le jet défensif `[Vig▶Survie]` du Manuel p. 115 — 1 dé par dose consommée (un jet par épisode, le nombre de doses est demandé à la consommation), règle du double 1, retrait de la valeur défensive de VIG et des points de Survie, seuil de surdose comparé aux échecs restants. Lecture littérale : une dose unique n'intoxique jamais un personnage à VIG ≥ 2.
+- **Arrêt cardiaque** : retrait des points de Survie en plus de la valeur défensive de VIG.
 - **Assistant de création** : le Déclencheur, la Richesse et d'autres champs étaient écrits sous des clés absentes du schéma (donc perdus silencieusement). Le Déclencheur et le rang de Richesse (avec l'effet du milieu d'origine, jusque-là ignoré) sont désormais enregistrés (`system.declencheurs`, `system.rangRichesse`) ; les champs sans équivalent dans le schéma (compétences clés, armes par défaut, description) ont été retirés.
 - **Jet de Maîtrise** : un 1 naturel accordait 3 XP de Folie au lieu des +2 annoncés (1 naturel = +2 XP, PLP surclassé).
 - **XP de Folie** : plusieurs montées d'un coup (16 XP ou plus) appliquent maintenant Maîtrise −1 / Intuition +1 à chaque montée.
@@ -19,7 +22,7 @@
 - Code mort supprimé : module orphelin `plp.js`, ancien jet d'attaque PJ, gabarit `dialogue-jet.html`, tableaux de données dupliqués.
 - Les compendiums livrés dans `packs/` sont l'unique source de vérité (plus de seed au démarrage).
 - Le système est explicitement **français uniquement** : l'ancien `lang/fr.json` (61 clés jamais utilisées) et l'entrée `languages` sont retirés.
-- **Tests** : harnais Node (`npm test`, 79 tests : statique, schéma ↔ templates, compétences, règles), ESLint 9 (`npm run lint`), workflow CI GitHub Actions. Aucune instance Foundry requise.
+- **Tests** : harnais Node (`npm test`, 85 tests : statique, schéma ↔ templates, compétences, règles), ESLint 9 (`npm run lint`), workflow CI GitHub Actions. Aucune instance Foundry requise.
 
 ## 0.5.1
 

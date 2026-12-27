@@ -40,6 +40,18 @@ test("cleSocle : champ cle sinon slug du nom", () => {
   assert.equal(comp.cleSocle({ name: "Corps-à-corps", system: {} }), "corpsacorps");
 });
 
+test("pointsDefensifsCompetences : socle nommé compté, spécialité seulement si nommée", () => {
+  const survie = { type: "competence", name: "Survie", system: { categorie: "socle", cle: "survie", valeur: 2 } };
+  const apnee = { type: "competence", name: "Apnée", system: { categorie: "specialite", socle: "survie", valeur: 1 } };
+  const athletisme = { type: "competence", name: "Athlétisme", system: { categorie: "socle", cle: "athletisme", valeur: 3 } };
+  const acteur = acteurCompetences([survie, apnee, athletisme]);
+
+  assert.deepEqual(comp.pointsDefensifsCompetences(acteur, { socle: "survie" }), { socle: 2, specialite: 0, total: 2 });
+  assert.deepEqual(comp.pointsDefensifsCompetences(acteur, { socle: "survie", specialite: "apnee" }), { socle: 2, specialite: 1, total: 3 });
+  assert.deepEqual(comp.pointsDefensifsCompetences(acteur, {}), { socle: 0, specialite: 0, total: 0 });
+  assert.deepEqual(comp.pointsDefensifsCompetences(acteurCompetences([]), { socle: "survie" }), { socle: 0, specialite: 0, total: 0 });
+});
+
 function acteurCompetences(liste, caracs = { savoir: 3, perception: 2, charisme: 1, agilite: 2, vigueur: 4 }) {
   const caracteristiques = {};
   for (const [id, valeur] of Object.entries(caracs)) {

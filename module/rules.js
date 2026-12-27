@@ -285,6 +285,27 @@ export function retraitsEspoirDefensif(valeurs) {
   return valeurs.filter((v) => v >= 7).length;
 }
 
+/**
+ * Jet défensif complet (Manuel p. 60) : échecs bruts (dé < SD, paire de 1 = +2),
+ * puis retraits — valeur défensive de la caractéristique, points de compétence
+ * liés au jet (socle, spécialité nommée) et retraits du dé d'Espoir.
+ * Le nombre de dés est la difficulté (1 dé par dose pour l'intoxication, 2 puis
+ * +1 par tour pour l'arrêt cardiaque…) : la caractéristique n'ajoute pas de dés.
+ * @returns {{ echecs: number, retraits: number, echecsFinaux: number }}
+ */
+export function resoudreJetDefensif({
+  valeurs,
+  sd,
+  defense = 0,
+  pointsSocle = 0,
+  pointsSpecialite = 0,
+  retraitsEspoir = 0,
+}) {
+  const echecs = compterEchecsDefensifs(valeurs, sd);
+  const retraits = defense + pointsSocle + pointsSpecialite + retraitsEspoir;
+  return { echecs, retraits, echecsFinaux: Math.max(0, echecs - retraits) };
+}
+
 // ------------------------------------------------
 // JET D'ARCANES
 // ------------------------------------------------

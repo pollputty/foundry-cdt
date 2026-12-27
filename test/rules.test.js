@@ -217,6 +217,22 @@ test("retraitsEspoirDefensif : chaque d8 ≥ 7 retire 1 échec", () => {
   assert.equal(règles.retraitsEspoirDefensif([]), 0);
 });
 
+test("resoudreJetDefensif : échecs bruts (paire de 1 incluse) puis retraits, plancher à 0", () => {
+  // [1, 1, 2] SD 3 : 3 échecs + 2 (paire de 1) = 5
+  let r = règles.resoudreJetDefensif({ valeurs: [1, 1, 2], sd: 3, defense: 1, pointsSocle: 2 });
+  assert.deepEqual([r.echecs, r.retraits, r.echecsFinaux], [5, 3, 2]);
+
+  r = règles.resoudreJetDefensif({ valeurs: [1, 1, 2], sd: 3, defense: 1, pointsSocle: 2, pointsSpecialite: 1, retraitsEspoir: 1 });
+  assert.deepEqual([r.retraits, r.echecsFinaux], [5, 0], "tous les retraits s'additionnent, plancher à 0");
+
+  r = règles.resoudreJetDefensif({ valeurs: [4, 5], sd: 3 });
+  assert.deepEqual([r.echecs, r.retraits, r.echecsFinaux], [0, 0, 0]);
+
+  // 1 seul dé (1 dose d'intoxication) : jamais de paire de 1
+  r = règles.resoudreJetDefensif({ valeurs: [1], sd: 3, defense: 1 });
+  assert.deepEqual([r.echecs, r.echecsFinaux], [1, 0], "VIG 2-3 : une dose unique n'intoxique jamais (option A du Manuel)");
+});
+
 // ------------------------------------------------
 // Arcanes et sommeil
 // ------------------------------------------------
