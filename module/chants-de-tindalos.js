@@ -19,6 +19,8 @@ import {
   compterEchecsDefensifs,
   appliquerDefense,
   retraitsEspoirDefensif,
+  resoudreJetArcanes,
+  resoudreNuitSommeil,
 } from "./rules.js";
 
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -1647,44 +1649,15 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
     await roll.evaluate();
     const total = roll.total + sommeil + (dettes * 5);
 
-    let typeNuit, tensionReveil, modifReserve, modifDettes;
-
-    if (total <= tension - 10) {
-      typeNuit = "Nuit Blanche 😩";
-      tensionReveil = angoisse + 2;
-      modifReserve = -4;
-      modifDettes = 2;
-    } else if (total < tension) {
-      typeNuit = "Nuit Atroce 😰";
-      tensionReveil = angoisse + 1;
-      modifReserve = 0;
-      modifDettes = 1;
-    } else {
-      typeNuit = "Nuit Complète 😴";
-      tensionReveil = angoisse;
-      modifReserve = reserveBase;
-      modifDettes = -1;
-    }
-
-    const updates = {};
-    updates["system.jauges.tension.valeur"] = Math.max(0, Math.min(20, tensionReveil));
-
-    const nouvelleDettes = Math.max(0, dettes + modifDettes);
-    updates["system.variables.dettesSommeil"] = nouvelleDettes;
-
-    if (modifReserve === reserveBase) {
-      updates["system.jauges.reserve.valeur"] = reserveBase;
-    } else if (modifReserve < 0) {
-      const reserveActuelle = system.jauges?.reserve?.valeur ?? 0;
-      updates["system.jauges.reserve.valeur"] = Math.max(0, reserveActuelle + modifReserve);
-    }
-
-    const malusDetteActuel = Math.floor(dettes / 2);
-    const malusDetteNouveau = Math.floor(nouvelleDettes / 2);
-    if (malusDetteNouveau !== malusDetteActuel) {
-      const malusSDActuel = system.malusSD ?? 0;
-      updates["system.malusSD"] = Math.max(0, malusSDActuel + (malusDetteNouveau - malusDetteActuel));
-    }
+    const {
+      typeNuit, tensionReveil, modifReserve, modifDettes, nouvelleDettes,
+      updates, malusDetteAvant: malusDetteActuel, malusDetteApres: malusDetteNouveau,
+    } = resoudreNuitSommeil({
+      total, tension, angoisse, reserveBase,
+      reserveActuelle: system.jauges?.reserve?.valeur ?? 0,
+      dettes,
+      malusSD: system.malusSD ?? 0,
+    });
 
     await this.actor.update(updates);
 
@@ -1757,29 +1730,16 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
 
     const total = roll.total;
     const tousLesResultats = roll.dice.flatMap(d => d.results.map(r => r.result));
-    const catastrophe = tousLesResultats.includes(1);
 
-    let effet, couleur;
-
-    if (catastrophe) {
-      effet = "💥 Catastrophe ou Incident ! La Tension augmente de 2.";
-      couleur = "#8b0000";
+    const { effet, couleur, tensionAjoutee } = resoudreJetArcanes({
+      total,
+      contientUn: tousLesResultats.includes(1),
+    });
+    if (tensionAjoutee > 0) {
       const tensionActuelle = system.jauges?.tension?.valeur ?? 0;
       await this.actor.update({
-        "system.jauges.tension.valeur": Math.min(20, tensionActuelle + 2)
+        "system.jauges.tension.valeur": Math.min(20, tensionActuelle + tensionAjoutee)
       });
-    } else if (total <= 8) {
-      effet = "😶 Aucun effet — la réalité résiste.";
-      couleur = "#5c3010";
-    } else if (total <= 11) {
-      effet = "✨ Altération mineure de la réalité !";
-      couleur = "#c87010";
-    } else if (total <= 15) {
-      effet = "🌟 Altération majeure de la réalité !";
-      couleur = "#2d6a2d";
-    } else {
-      effet = "⭐ Altération supérieure de la réalité !";
-      couleur = "#1a4a8a";
     }
 
     const ecolesAffichage = ecolesActives.length > 0

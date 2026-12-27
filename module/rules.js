@@ -284,3 +284,85 @@ export function appliquerDefense(echecs, defense, retraits = 0) {
 export function retraitsEspoirDefensif(valeurs) {
   return valeurs.filter((v) => v >= 7).length;
 }
+
+// ------------------------------------------------
+// JET D'ARCANES
+// ------------------------------------------------
+
+/**
+ * Résultat d'un jet d'arcanes : 1 sur n'importe quel dé = catastrophe (+2 Tension),
+ * sinon paliers 2-8 / 9-11 / 12-15 / 16+.
+ * @returns {{ effet: string, couleur: string, tensionAjoutee: number }}
+ */
+export function resoudreJetArcanes({ total, contientUn = false }) {
+  if (contientUn) {
+    return {
+      effet: "💥 Catastrophe ou Incident ! La Tension augmente de 2.",
+      couleur: "#8b0000",
+      tensionAjoutee: 2,
+    };
+  }
+  if (total <= 8) return { effet: "😶 Aucun effet — la réalité résiste.", couleur: "#5c3010", tensionAjoutee: 0 };
+  if (total <= 11) return { effet: "✨ Altération mineure de la réalité !", couleur: "#c87010", tensionAjoutee: 0 };
+  if (total <= 15) return { effet: "🌟 Altération majeure de la réalité !", couleur: "#2d6a2d", tensionAjoutee: 0 };
+  return { effet: "⭐ Altération supérieure de la réalité !", couleur: "#1a4a8a", tensionAjoutee: 0 };
+}
+
+// ------------------------------------------------
+// JET DE SOMMEIL
+// ------------------------------------------------
+
+/**
+ * Résout une nuit : 1d12 + Sommeil + Dettes×5 vs Tension.
+ * total ≤ Tension − 10 → Nuit Blanche ; total < Tension → Nuit Atroce ;
+ * sinon Nuit Complète. Toutes les 2 dettes = +1 malusSD.
+ * @returns {{ type: string, typeNuit: string, tensionReveil: number, modifReserve: number,
+ *             modifDettes: number, nouvelleDettes: number, updates: object,
+ *             malusDetteAvant: number, malusDetteApres: number }}
+ */
+export function resoudreNuitSommeil({ total, tension, angoisse, reserveBase, reserveActuelle, dettes, malusSD = 0 }) {
+  let type, typeNuit, tensionReveil, modifReserve, modifDettes;
+
+  if (total <= tension - 10) {
+    type = "blanche";
+    typeNuit = "Nuit Blanche 😩";
+    tensionReveil = angoisse + 2;
+    modifReserve = -4;
+    modifDettes = 2;
+  } else if (total < tension) {
+    type = "atroce";
+    typeNuit = "Nuit Atroce 😰";
+    tensionReveil = angoisse + 1;
+    modifReserve = 0;
+    modifDettes = 1;
+  } else {
+    type = "complete";
+    typeNuit = "Nuit Complète 😴";
+    tensionReveil = angoisse;
+    modifReserve = reserveBase;
+    modifDettes = -1;
+  }
+
+  const updates = {};
+  updates["system.jauges.tension.valeur"] = Math.max(0, Math.min(20, tensionReveil));
+
+  const nouvelleDettes = Math.max(0, dettes + modifDettes);
+  updates["system.variables.dettesSommeil"] = nouvelleDettes;
+
+  if (modifReserve === reserveBase) {
+    updates["system.jauges.reserve.valeur"] = reserveBase;
+  } else if (modifReserve < 0) {
+    updates["system.jauges.reserve.valeur"] = Math.max(0, reserveActuelle + modifReserve);
+  }
+
+  const malusDetteAvant = Math.floor(dettes / 2);
+  const malusDetteApres = Math.floor(nouvelleDettes / 2);
+  if (malusDetteApres !== malusDetteAvant) {
+    updates["system.malusSD"] = Math.max(0, malusSD + (malusDetteApres - malusDetteAvant));
+  }
+
+  return {
+    type, typeNuit, tensionReveil, modifReserve, modifDettes, nouvelleDettes, updates,
+    malusDetteAvant, malusDetteApres,
+  };
+}

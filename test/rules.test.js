@@ -216,3 +216,86 @@ test("retraitsEspoirDefensif : chaque d8 ≥ 7 retire 1 échec", () => {
   assert.equal(règles.retraitsEspoirDefensif([7, 8, 3, 1]), 2);
   assert.equal(règles.retraitsEspoirDefensif([]), 0);
 });
+
+// ------------------------------------------------
+// Arcanes et sommeil
+// ------------------------------------------------
+
+test("resoudreJetArcanes : catastrophe sur 1 prioritaire sur les paliers", () => {
+  const r = règles.resoudreJetArcanes({ total: 20, contientUn: true });
+  assert.equal(r.tensionAjoutee, 2);
+  assert.match(r.effet, /Catastrophe/);
+  assert.equal(r.couleur, "#8b0000");
+});
+
+test("resoudreJetArcanes : paliers 2-8, 9-11, 12-15, 16+", () => {
+  const paliers = [[2, "Aucun effet"], [8, "Aucun effet"], [9, "mineure"], [11, "mineure"], [12, "majeure"], [15, "majeure"], [16, "supérieure"], [30, "supérieure"]];
+  for (const [total, attendu] of paliers) {
+    const r = règles.resoudreJetArcanes({ total });
+    assert.ok(r.effet.includes(attendu), `total ${total} → ${r.effet}`);
+    assert.equal(r.tensionAjoutee, 0);
+  }
+});
+
+const baseNuit = { tension: 15, angoisse: 7, reserveBase: 10, reserveActuelle: 6, dettes: 0, malusSD: 0 };
+
+test("resoudreNuitSommeil : Nuit Blanche (total ≤ Tension − 10)", () => {
+  const r = règles.resoudreNuitSommeil({ ...baseNuit, total: 5 });
+  assert.equal(r.type, "blanche");
+  assert.equal(r.typeNuit, "Nuit Blanche 😩");
+  assert.equal(r.tensionReveil, 9);
+  assert.equal(r.updates["system.jauges.tension.valeur"], 9);
+  assert.equal(r.updates["system.jauges.reserve.valeur"], 2);
+  assert.equal(r.nouvelleDettes, 2);
+  assert.equal(r.updates["system.variables.dettesSommeil"], 2);
+});
+
+test("resoudreNuitSommeil : Nuit Blanche plancher Tension 20 et Réserve 0", () => {
+  const r = règles.resoudreNuitSommeil({ ...baseNuit, total: 0, angoisse: 20, reserveActuelle: 2 });
+  assert.equal(r.updates["system.jauges.tension.valeur"], 20);
+  assert.equal(r.updates["system.jauges.reserve.valeur"], 0);
+});
+
+test("resoudreNuitSommeil : Nuit Atroce (Tension − 10 < total < Tension)", () => {
+  const r = règles.resoudreNuitSommeil({ ...baseNuit, total: 14 });
+  assert.equal(r.type, "atroce");
+  assert.equal(r.tensionReveil, 8);
+  assert.equal(r.modifReserve, 0);
+  assert.ok(!("system.jauges.reserve.valeur" in r.updates), "Réserve inchangée");
+  assert.equal(r.nouvelleDettes, 1);
+});
+
+test("resoudreNuitSommeil : Nuit Complète (total ≥ Tension) restaure la Réserve et retire une dette", () => {
+  const r = règles.resoudreNuitSommeil({ ...baseNuit, total: 15, dettes: 3 });
+  assert.equal(r.type, "complete");
+  assert.equal(r.typeNuit, "Nuit Complète 😴");
+  assert.equal(r.tensionReveil, 7);
+  assert.equal(r.updates["system.jauges.reserve.valeur"], 10);
+  assert.equal(r.nouvelleDettes, 2);
+});
+
+test("resoudreNuitSommeil : dettes jamais négatives", () => {
+  const r = règles.resoudreNuitSommeil({ ...baseNuit, total: 20, dettes: 0 });
+  assert.equal(r.nouvelleDettes, 0);
+  assert.equal(r.updates["system.variables.dettesSommeil"], 0);
+});
+
+test("resoudreNuitSommeil : toutes les 2 dettes = +1 malusSD (et seulement au franchissement)", () => {
+  // 1 dette → 2 dettes : +1
+  let r = règles.resoudreNuitSommeil({ ...baseNuit, total: 10, dettes: 1 });
+  assert.equal(r.malusDetteAvant, 0);
+  assert.equal(r.malusDetteApres, 1);
+  assert.equal(r.updates["system.malusSD"], 1);
+
+  // 0 dette → 1 dette : pas de changement
+  r = règles.resoudreNuitSommeil({ ...baseNuit, total: 10, dettes: 0 });
+  assert.equal(r.malusDetteAvant, 0);
+  assert.equal(r.malusDetteApres, 0);
+  assert.ok(!("system.malusSD" in r.updates));
+
+  // 2 dettes → 3 (nuit complète) : malusSD −1, plancher 0
+  r = règles.resoudreNuitSommeil({ ...baseNuit, total: 20, dettes: 2, malusSD: 1 });
+  assert.equal(r.malusDetteAvant, 1);
+  assert.equal(r.malusDetteApres, 0);
+  assert.equal(r.updates["system.malusSD"], 0);
+});
