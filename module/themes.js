@@ -112,7 +112,7 @@ function habillerCarte(carte) {
     if (m && !/^#8b4513$/i.test(m[1])) carte.style.setProperty("--cdt-signal", m[1]);
     // couleurs de texte → variables du thème (lisibles aussi sur fond sombre)
     for (const el of [carte, ...carte.querySelectorAll("[style]")]) {
-      let st = el.getAttribute("style") ?? "";
+      const st = el.getAttribute("style") ?? "";
       let neuf = st.replace(COULEURS_NEUTRES, "$1color:var(--cdt-muted)");
       for (const [re, rep] of COULEURS_SEMANTIQUES) neuf = neuf.replace(re, rep);
       if (neuf !== st) el.setAttribute("style", neuf);

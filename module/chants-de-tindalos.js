@@ -1506,7 +1506,7 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
     );
     if (!choix.lancer) return;
 
-    let nbDes = Math.max(1, nbDesBase + choix.desMJ - choix.desReserve - (choix.depenseEspoir ? 1 : 0));
+    const nbDes = Math.max(1, nbDesBase + choix.desMJ - choix.desReserve - (choix.depenseEspoir ? 1 : 0));
 
     if (choix.desReserve > 0) {
       await this.actor.update({
@@ -1525,7 +1525,7 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
     let echecs = valeurs.filter((v) => v < sd).length;
     echecs += Math.floor(valeurs.filter((v) => v === 1).length / 2) * 2;
 
-    let espoirValeurs = [];
+    const espoirValeurs = [];
     let echifsEspoir = 0;
     if (choix.depenseEspoir) {
       let continuer = true;
@@ -1897,8 +1897,8 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
     const arcanes = system.arcanes ?? {};
 
     let modifTotal = 0;
-    let ecolesActives = [];
-    for (const [id, arc] of Object.entries(arcanes)) {
+    const ecolesActives = [];
+    for (const arc of Object.values(arcanes)) {
       if (arc.ecole && arc.modif !== 0) {
         modifTotal += arc.modif ?? 0;
         ecolesActives.push(`${echapper(arc.ecole)} (${arc.modif >= 0 ? "+" : ""}${arc.modif})`);
@@ -2348,7 +2348,7 @@ async function lancerDesD6(nbDes, sd, nomAction, depenseEspoir = false) {
   let reussites = valeurs.filter((v) => v >= sd).length + Math.floor(nb6 / 2);
 
   let espoirReussites = 0;
-  let espoirValeurs = [];
+  const espoirValeurs = [];
   let espoirBonusObtenu = false;
   let consecutifs = 0;
 

@@ -1586,7 +1586,6 @@ class CdTCreationPersonnage extends foundry.applications.api.ApplicationV2 {
     const iFolie = d.folie === 1 ? v.intuition + 1 : v.intuition;
 
     let profLabel = "—";
-    let milieuxFinal = { ...d.milieuxPoints };
     let richesseFinal = 0;
 
     if (d.milieu && d.champ && d.metier && d.profession) {
@@ -1673,7 +1672,6 @@ class CdTCreationPersonnage extends foundry.applications.api.ApplicationV2 {
       btn.addEventListener("click", () => {
         const id = btn.dataset.var;
         const initial = Number(btn.dataset.initial);
-        const limite = Number(btn.dataset.limite);
         const val = this.data.variables[id];
         const effet = (id === "reserve" || id === "intuition") ? 0.5 : 1;
         if (this.pointsVarRestants >= effet) {

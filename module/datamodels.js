@@ -3,7 +3,7 @@
 // Foundry VTT v14
 // ================================================
 
-const { StringField, NumberField, BooleanField, SchemaField, ObjectField, ArrayField } = foundry.data.fields;
+const { StringField, NumberField, BooleanField, SchemaField, ArrayField } = foundry.data.fields;
 
 // ------------------------------------------------
 // CHAMP UTILITAIRE : Caractéristique
