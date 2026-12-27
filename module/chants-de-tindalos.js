@@ -1,5 +1,5 @@
 // ================================================
-// Les Chants de Tindalos - Système Foundry VTT v13
+// Les Chants de Tindalos - Système Foundry VTT v14
 // Développé pour Walpurgis Éditions
 // ================================================
 
@@ -738,7 +738,7 @@ class CdTActeur extends Actor {
 }
 
 // ================================================
-// FEUILLE DE PERSONNAGE - API V13
+// FEUILLE DE PERSONNAGE - API V14
 // ================================================
 class CdTFeuillePersonnage extends HandlebarsApplicationMixin(ActorSheetV2) {
 
@@ -1971,7 +1971,7 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
 }
 
 // ================================================
-// FEUILLE PNJ - API V13
+// FEUILLE PNJ - API V14
 // ================================================
 class CdTFeuillePNJ extends HandlebarsApplicationMixin(ActorSheetV2) {
 
