@@ -2266,8 +2266,8 @@ async function initialiserWiki() {
 <li><strong>⚔️ Armes</strong> — 26 armes (distance et corps-à-corps) avec létalité, blessure, portée</li>
 <li><strong>🚗 Véhicules</strong> — 13 véhicules avec Vitesse max, Accélération, Manœuvrabilité</li>
 <li><strong>💊 Substances</strong> — Alcool, Cannabis, Cocaïne, Opiacés avec effets automatiques</li>
-<li><strong>🎒 Équipements</strong> — 40 objets du quotidien des années 1920</li>
-<li><strong>🔮 Artefacts</strong> (4) et <strong>📖 Révélations</strong> (27)</li>
+<li><strong>🎒 Équipements</strong> — 41 objets du quotidien des années 1920</li>
+<li><strong>🔮 Artefacts</strong> (4) et <strong>📖 Révélations</strong> (28)</li>
 <li><strong>📜 Compétences</strong> — 111 compétences (socles et spécialités), sous forme d'objets</li>
 </ul>
 <p>Glissez-déposez n'importe quel item depuis un compendium directement sur la fiche personnage.</p>
