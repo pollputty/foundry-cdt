@@ -4,7 +4,7 @@
 // ================================================
 
 import { PersonnageDataModel, PNJDataModel, CreatureDataModel, ArmeDataModel, EquipementDataModel, VehiculeDataModel, SubstanceDataModel, ArtefactDataModel, RevelationDataModel } from "./datamodels.js";
-import { regrouperCompetences, calculerDesCompetence, libelleCompetence } from "./competences.js";
+import { CDT_CARACS, regrouperCompetences, calculerDesCompetence, libelleCompetence } from "./competences.js";
 
 const { ActorSheetV2 } = foundry.applications.sheets;
 const { HandlebarsApplicationMixin } = foundry.applications.api;
@@ -1292,8 +1292,10 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
     const sd = system.seuilDifficulte ?? 3;
     const cout = carac.cout ?? 3;
     const espoir = system.jauges?.espoir?.valeur ?? 0;
+    // Les fiches créées sans libellé (assistant, nouveau PNJ) ont label vide
+    const nomAction = carac.label || CDT_CARACS[caracId]?.label || caracId;
 
-    const choix = await ouvrirDialogueJet(carac.label, nbDesBase, sd, cout, espoir);
+    const choix = await ouvrirDialogueJet(nomAction, nbDesBase, sd, cout, espoir);
     if (!choix.lancer) return;
 
     const nbDes = nbDesBase + choix.desBonus + choix.desMJ;
@@ -1309,7 +1311,7 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
       await this.actor.update({ "system.jauges.espoir.valeur": espoir - 1 });
     }
 
-    const resultat = await lancerDesD6(nbDes, sd, carac.label, choix.depenseEspoir);
+    const resultat = await lancerDesD6(nbDes, sd, nomAction, choix.depenseEspoir);
 
     if (resultat.espoirBonusObtenu) {
       const espoirActuel = this.actor.system.jauges?.espoir?.valeur ?? 0;
@@ -2072,7 +2074,7 @@ class CdTFeuillePNJ extends HandlebarsApplicationMixin(ActorSheetV2) {
     const resultat = await lancerDesD6(
       carac.valeur ?? 1,
       system.seuilDifficulte ?? 3,
-      carac.label,
+      carac.label || CDT_CARACS[caracId]?.label || caracId,
       false
     );
     afficherResultatChat(resultat, this.actor);

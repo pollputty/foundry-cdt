@@ -1828,11 +1828,11 @@ class CdTCreationPersonnage extends foundry.applications.api.ApplicationV2 {
           chant: "",
         },
         caracteristiques: {
-          savoir:     { valeur: c.savoir,     cout: [0,4,3,2,2,1][c.savoir],     defense: [0,0,1,1,2,2][c.savoir] },
-          perception: { valeur: c.perception, cout: [0,4,3,2,2,1][c.perception], defense: [0,0,1,1,2,2][c.perception] },
-          charisme:   { valeur: c.charisme,   cout: [0,4,3,2,2,1][c.charisme],   defense: [0,0,1,1,2,2][c.charisme] },
-          agilite:    { valeur: c.agilite,    cout: [0,4,3,2,2,1][c.agilite],    defense: [0,0,1,1,2,2][c.agilite] },
-          vigueur:    { valeur: c.vigueur,    cout: [0,4,3,2,2,1][c.vigueur],    defense: [0,0,1,1,2,2][c.vigueur] },
+          savoir:     { label: "Savoir",     valeur: c.savoir,     cout: [0,4,3,2,2,1][c.savoir],     defense: [0,0,1,1,2,2][c.savoir] },
+          perception: { label: "Perception", valeur: c.perception, cout: [0,4,3,2,2,1][c.perception], defense: [0,0,1,1,2,2][c.perception] },
+          charisme:   { label: "Charisme",   valeur: c.charisme,   cout: [0,4,3,2,2,1][c.charisme],   defense: [0,0,1,1,2,2][c.charisme] },
+          agilite:    { label: "Agilité",    valeur: c.agilite,    cout: [0,4,3,2,2,1][c.agilite],    defense: [0,0,1,1,2,2][c.agilite] },
+          vigueur:    { label: "Vigueur",    valeur: c.vigueur,    cout: [0,4,3,2,2,1][c.vigueur],    defense: [0,0,1,1,2,2][c.vigueur] },
         },
         variables: {
           maitrise:  mFolie,
