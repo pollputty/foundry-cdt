@@ -1048,14 +1048,6 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
       });
     });
 
-    html.querySelectorAll(".btn-attaquer").forEach((el) => {
-      el.addEventListener("click", (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        this._attaquer(ev.currentTarget.dataset.arme);
-      });
-    });
-
     // --- ARMES EMBEDDED (drag & drop) ---
     html.querySelectorAll(".btn-attaquer-item").forEach((el) => {
       el.addEventListener("click", (ev) => {
@@ -1571,105 +1563,6 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
           <span style="color:${couleur};font-size:1.1em;">
             ${echifsFinal === 0 ? "✅ <b>Succès défensif !</b>" : `❌ <b>${echifsFinal} échec(s)</b>`}
           </span>
-        </div>
-      `,
-    });
-  }
-
-  // ------------------------------------------------
-  // ATTAQUE
-  // ------------------------------------------------
-  async _attaquer(armeId) {
-    const system = this.actor.system;
-    const arme = system.armes?.[armeId];
-    if (!arme || !arme.nom) return;
-
-    const caracId = arme.type === "distance" ? "agilite" : "vigueur";
-    const carac = system.caracteristiques?.[caracId];
-    const caracVal = carac?.valeur ?? 1;
-    const cout = carac?.cout ?? 4;
-    const sd = system.seuilDifficulte ?? 3;
-    const espoir = system.jauges?.espoir?.valeur ?? 0;
-    const reserve = system.jauges?.reserve?.valeur ?? 0;
-
-    const choix = await ouvrirDialogueAttaque(arme, caracVal, sd, espoir, reserve, cout);
-    if (!choix.lancer) return;
-
-    const nbDes = caracVal + choix.desBonus + choix.desMJ;
-
-    if (choix.desBonus > 0) {
-      await this.actor.update({
-        "system.jauges.reserve.valeur": Math.max(0, reserve - (choix.desBonus * cout))
-      });
-    }
-
-    if (choix.depenseEspoir && espoir > 0) {
-      await this.actor.update({ "system.jauges.espoir.valeur": espoir - 1 });
-    }
-
-    const resultat = await lancerDesD6(nbDes, sd, arme.nom, choix.depenseEspoir);
-
-    if (resultat.espoirBonusObtenu) {
-      const espoirActuel = this.actor.system.jauges?.espoir?.valeur ?? 0;
-      await this.actor.update({ "system.jauges.espoir.valeur": espoirActuel + 2 });
-    }
-
-    const succes = resultat.reussites > 0;
-    const couleur = succes ? "#2d6a2d" : "#8b0000";
-
-    const desAffichage = resultat.valeurs
-      .map((v) => `<span style="color:${v >= sd ? "#2d6a2d" : "#8b0000"};font-weight:bold;">${v}</span>`)
-      .join(" | ");
-
-    let espoirAffichage = "";
-    if (choix.depenseEspoir && resultat.espoirValeurs.length > 0) {
-      const desEspoir = resultat.espoirValeurs
-        .map((v) => `<span style="color:${v >= sd ? "#2d6a2d" : "#8b0000"};font-weight:bold;">${v}${v >= 7 ? " 💥" : ""}</span>`)
-        .join(" → ");
-      espoirAffichage = `<div style="margin-top:4px;font-size:0.85em;color:#8b4513;">
-        🕯️ Dé d'Espoir : ${desEspoir} (+${resultat.espoirReussites} réussite(s))
-      </div>`;
-    }
-
-    let letaliteAffichage = "";
-    if (succes) {
-      const jetLetalite = new Roll("1d20");
-      await jetLetalite.evaluate();
-      const bonusLetalite = Math.max(0, resultat.reussites - 1);
-      const totalLetalite = jetLetalite.total + bonusLetalite;
-      const mort = totalLetalite >= arme.letalite;
-
-      if (!mort) {
-        await appliquerBlessure(this.actor, arme.blessure);
-      }
-
-      letaliteAffichage = `
-        <div style="margin-top:6px;padding-top:6px;border-top:1px solid #8b4513;">
-          🎲 Jet de létalité : ${jetLetalite.total}
-          ${bonusLetalite > 0 ? `+ ${bonusLetalite}` : ""}
-          = <b>${totalLetalite}</b> / ${arme.letalite}<br>
-          ${mort
-            ? `<b style="color:#8b0000;">💀 MORT !</b>`
-            : `<b style="color:#8b4513;">🩸 Blessure ${arme.blessure} appliquée</b>`
-          }
-        </div>
-      `;
-    }
-
-    await ChatMessage.create({
-      speaker: ChatMessage.getSpeaker({ actor: this.actor }),
-      rolls: [resultat.roll],
-      content: `
-        <div style="background:#f4e8d0;border:1px solid #8b4513;
-                    padding:8px;border-radius:4px;">
-          <b style="font-size:1.1em;">⚔️ ${arme.nom}</b><br>
-          Dés (${nbDes}d6) : ${desAffichage}<br>
-          ${espoirAffichage}
-          Seuil : <b>${sd}+</b><br>
-          <span style="color:${couleur};font-size:1.1em;">
-            ${succes ? `✅ <b>${resultat.reussites} réussite(s)</b>` : `❌ <b>Raté !</b>`}
-          </span>
-          ${letaliteAffichage}
         </div>
       `,
     });
