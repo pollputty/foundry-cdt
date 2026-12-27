@@ -190,9 +190,6 @@ class PersonnageDataModel extends foundry.abstract.TypeDataModel {
     v.vitesse = (c.agilite?.valeur ?? 1) + (c.vigueur?.valeur ?? 1) + 2;
     // Sommeil = 12 - Angoisse
     v.sommeil = 12 - (this.jauges?.angoisse?.valeur ?? 10);
-    // SD de base
-    const tension = this.jauges?.tension?.valeur ?? 0;
-    this.seuilDifficulte = Math.min(7, 3 + Math.floor(tension / 5) + (this.malusSD ?? 0));
   }
 }
 
@@ -308,6 +305,9 @@ class CreatureDataModel extends foundry.abstract.TypeDataModel {
       // Effet sur la table
       tensionJoueurs: new NumberField({ initial: 1, min: 0, integer: true }),
       xpFolie:        new NumberField({ initial: 0, min: 0, integer: true }),
+
+      // SD de la créature (3 par défaut, dérivé par CdTActeur.prepareData)
+      seuilDifficulte: new NumberField({ initial: 3, min: 2, max: 7, integer: true }),
 
       competences: new StringField({ initial: "" }),
 

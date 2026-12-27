@@ -722,19 +722,14 @@ Hooks.on("renderActorDirectory", (app, html) => {
 // ================================================
 class CdTActeur extends Actor {
 
+  // Seule source du calcul dérivé du SD pour tous les types d'acteurs
+  // (calculerSD : 0-10 → 3, 11-13 → 4, 14-16 → 5, 17-19 → 6, 20 → 7, + malusSD).
   prepareData() {
     super.prepareData();
     const system = this.system;
-
-    const agi = system.caracteristiques?.agilite?.valeur ?? 1;
-    const vig = system.caracteristiques?.vigueur?.valeur ?? 1;
-    if (system.variables && this.type !== "creature") {
-      system.variables.vitesse = agi + vig + 2;
-    }
-
     const tension = system.jauges?.tension?.valeur ?? 0;
     const malusSD = system.malusSD ?? 0;
-    system.seuilDifficulte = calculerSD(tension) + malusSD;
+    system.seuilDifficulte = Math.min(7, Math.max(2, calculerSD(tension) + malusSD));
   }
 }
 
