@@ -273,15 +273,17 @@ async function gagnerXPFolie(acteur, montant = 1) {
   const intuitionActuelle = system.variables?.intuition ?? 0;
 
   let nouvelXP = xpActuel + montant;
+  let nouvelleFolie = folieActuelle;
+  let nouvelleMaitrise = maitriseActuelle;
+  let nouvelleIntuition = intuitionActuelle;
   const updates = {};
-  let messages = [];
+  const messages = [];
 
   while (nouvelXP >= 8) {
     nouvelXP -= 8;
-    const nouvelleFolie = folieActuelle + 1;
-    updates["system.jauges.folie.valeur"] = nouvelleFolie;
-    updates["system.variables.maitrise"] = maitriseActuelle - 1;
-    updates["system.variables.intuition"] = intuitionActuelle + 1;
+    nouvelleFolie += 1;
+    nouvelleMaitrise -= 1;
+    nouvelleIntuition += 1;
     messages.push(`💀 <b>+1 Folie !</b> Maîtrise -1, Intuition +1`);
 
     if (nouvelleFolie % 4 === 0) {
@@ -290,6 +292,11 @@ async function gagnerXPFolie(acteur, montant = 1) {
   }
 
   updates["system.jauges.folie.xp"] = nouvelXP;
+  if (nouvelleFolie !== folieActuelle) {
+    updates["system.jauges.folie.valeur"] = nouvelleFolie;
+    updates["system.variables.maitrise"] = nouvelleMaitrise;
+    updates["system.variables.intuition"] = nouvelleIntuition;
+  }
   await acteur.update(updates);
 
   await ChatMessage.create({
