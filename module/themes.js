@@ -78,8 +78,12 @@ function appliquerVerrou(app, element) {
   }
 
   // Champs : lecture seule quand la fiche est verrouillée
+  // (le sélecteur de thème reste utilisable : c'est une préférence d'affichage)
+  const estTheme = (c) => c.classList.contains("cdt-theme-select");
   element.querySelectorAll(CHAMPS_TEXTE).forEach((c) => { c.readOnly = verrouille; });
-  element.querySelectorAll(CHAMPS_CHOIX).forEach((c) => { c.disabled = verrouille; });
+  element.querySelectorAll(CHAMPS_CHOIX).forEach((c) => {
+    if (!estTheme(c)) c.disabled = verrouille;
+  });
 }
 
 // Thème des cartes de chat et dialogues : choisi par le MJ pour toute la table
