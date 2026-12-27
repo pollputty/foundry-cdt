@@ -202,7 +202,7 @@ test("compterEchecsDefensifs : dé < SD = échec, double 1 = 3 échecs au total 
   assert.equal(règles.compterEchecsDefensifs([4, 5, 6], 4), 0);
   assert.equal(règles.compterEchecsDefensifs([3, 2, 4], 4), 2);
   assert.equal(règles.compterEchecsDefensifs([1, 1, 4], 4), 3, "double 1 = 3 échecs (Manuel p. 60)");
-  assert.equal(règles.compterEchecsDefensifs([1, 1, 1, 1, 5], 4), 5, "4 échecs + une seule paire (+1)");
+  assert.equal(règles.compterEchecsDefensifs([1, 1, 1, 1, 5], 4), 6, "4 échecs + 2 paires × 1, comme les paires de 6");
   assert.equal(règles.compterEchecsDefensifs([1, 2, 5], 4), 2, "un 1 isolé ne surenchérit pas");
 });
 

@@ -269,12 +269,13 @@ export function resoudreDesEspoir(valeurs, sd) {
  * Échecs d'un jet défensif : chaque dé < SD = 1 échec, et un double 1 compte
  * comme TROIS échecs au total (Manuel p. 60 : « Le double 1 compte comme trois
  * échecs », exemple de Kovar : 2d6 « un double 1 : cela fait 3 échecs ») —
- * soit +1 par rapport aux deux échecs naturels, pas +2. Au-delà de deux 1 le
- * Manuel ne tranche pas : on retient une seule paire par jet (au plus +1).
+ * soit +1 par rapport aux deux échecs naturels, pas +2. Chaque paire de 1 est
+ * un double : `floor(n/2)` paires, comme les paires de 6 du jet simple
+ * (lecture symétrique, monotone).
  */
 export function compterEchecsDefensifs(valeurs, sd) {
   let echecs = valeurs.filter((v) => v < sd).length;
-  if (valeurs.filter((v) => v === 1).length >= 2) echecs += 1;
+  echecs += Math.floor(valeurs.filter((v) => v === 1).length / 2);
   return echecs;
 }
 
