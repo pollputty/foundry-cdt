@@ -161,11 +161,11 @@ test("_consommerSubstance : 1 dé par dose, puis retrait de la défense VIG et d
     actor,
   }, substanceAlcool);
   verifier();
-  // [1,1,1] SD 3 : 3 échecs + 2 (une paire de 1) = 5 ; retraits 1 (défense) + 2 (Survie) = 3 → 2 échecs
+  // [1,1,1] SD 3 : 3 échecs + 1 (double 1 = 3 au total) = 4 ; retraits 1 (défense) + 2 (Survie) = 3 → 1 échec
   // seuil de surdose 1 → intoxiqué
   assert.equal(messages.length, 1);
   assert.match(messages[0].content, /3d6/);
-  assert.match(messages[0].content, /Échecs : <b>5<\/b> - Défense VIG : <b>1<\/b> - Survie : <b>2<\/b>\s*= <b>2<\/b>/);
+  assert.match(messages[0].content, /Échecs : <b>4<\/b> - Défense VIG : <b>1<\/b> - Survie : <b>2<\/b>\s*= <b>1<\/b>/);
   assert.match(messages[0].content, /Intoxiqué/);
   // Effet immédiat × 3 doses : Tension 5 + 3 = 8
   assert.equal(updates[0]["system.jauges.tension.valeur"], 8);
@@ -198,8 +198,8 @@ test("_arretCardiaque : 2d6 au tour 1, retrait de la défense VIG et du socle Su
     actor,
   }, 1);
   verifier();
-  // [1,1] : 2 échecs + 2 (paire de 1) = 4 ; retraits 1 + 2 = 3 → 1 échec, pas de mort
+  // [1,1] : 2 échecs + 1 (double 1 = 3 au total) = 3 ; retraits 1 + 2 = 3 → 0 échec, pas de mort
   assert.match(messages[0].content, /2d6/);
-  assert.match(messages[0].content, /Échecs : <b>4<\/b> - Défense : <b>1<\/b>\s*- Survie : <b>2<\/b>\s*= <b>1<\/b>/);
+  assert.match(messages[0].content, /Échecs : <b>3<\/b> - Défense : <b>1<\/b>\s*- Survie : <b>2<\/b>\s*= <b>0<\/b>/);
   assert.match(messages[0].content, /Survie ! Prochain tour : 3d6/);
 });

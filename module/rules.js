@@ -266,12 +266,15 @@ export function resoudreDesEspoir(valeurs, sd) {
 }
 
 /**
- * Échecs d'un jet défensif : chaque dé < SD = 1 échec, et chaque paire de 1
- * ajoute 2 échecs supplémentaires (les 1 sont catastrophiques).
+ * Échecs d'un jet défensif : chaque dé < SD = 1 échec, et un double 1 compte
+ * comme TROIS échecs au total (Manuel p. 60 : « Le double 1 compte comme trois
+ * échecs », exemple de Kovar : 2d6 « un double 1 : cela fait 3 échecs ») —
+ * soit +1 par rapport aux deux échecs naturels, pas +2. Au-delà de deux 1 le
+ * Manuel ne tranche pas : on retient une seule paire par jet (au plus +1).
  */
 export function compterEchecsDefensifs(valeurs, sd) {
   let echecs = valeurs.filter((v) => v < sd).length;
-  echecs += Math.floor(valeurs.filter((v) => v === 1).length / 2) * 2;
+  if (valeurs.filter((v) => v === 1).length >= 2) echecs += 1;
   return echecs;
 }
 
@@ -286,11 +289,12 @@ export function retraitsEspoirDefensif(valeurs) {
 }
 
 /**
- * Jet défensif complet (Manuel p. 60) : échecs bruts (dé < SD, paire de 1 = +2),
- * puis retraits — valeur défensive de la caractéristique, points de compétence
- * liés au jet (socle, spécialité nommée) et retraits du dé d'Espoir.
- * Le nombre de dés est la difficulté (1 dé par dose pour l'intoxication, 2 puis
- * +1 par tour pour l'arrêt cardiaque…) : la caractéristique n'ajoute pas de dés.
+ * Jet défensif complet (Manuel p. 60) : échecs bruts (dé < SD, double 1 = 3
+ * échecs au total), puis retraits — valeur défensive de la caractéristique,
+ * points de compétence liés au jet (socle, spécialité nommée) et retraits du
+ * dé d'Espoir. Le nombre de dés est la difficulté (1 dé par dose pour
+ * l'intoxication, 2 puis +1 par tour pour l'arrêt cardiaque…) : la
+ * caractéristique n'ajoute pas de dés.
  * @returns {{ echecs: number, retraits: number, echecsFinaux: number }}
  */
 export function resoudreJetDefensif({

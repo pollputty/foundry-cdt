@@ -198,11 +198,11 @@ test("resoudreDesEspoir : réussites du d8, explosions et +2 Espoir à 3 explosi
   assert.deepEqual([r.reussites, r.explosifs, r.bonusObtenu], [2, 0, false]);
 });
 
-test("compterEchecsDefensifs : dé < SD = échec, paire de 1 = +2 échecs", () => {
+test("compterEchecsDefensifs : dé < SD = échec, double 1 = 3 échecs au total (+1)", () => {
   assert.equal(règles.compterEchecsDefensifs([4, 5, 6], 4), 0);
   assert.equal(règles.compterEchecsDefensifs([3, 2, 4], 4), 2);
-  assert.equal(règles.compterEchecsDefensifs([1, 1, 4], 4), 4, "2 échecs (1,1) + 2 (paire de 1)");
-  assert.equal(règles.compterEchecsDefensifs([1, 1, 1, 1, 5], 4), 8, "4 échecs + 2 paires × 2");
+  assert.equal(règles.compterEchecsDefensifs([1, 1, 4], 4), 3, "double 1 = 3 échecs (Manuel p. 60)");
+  assert.equal(règles.compterEchecsDefensifs([1, 1, 1, 1, 5], 4), 5, "4 échecs + une seule paire (+1)");
   assert.equal(règles.compterEchecsDefensifs([1, 2, 5], 4), 2, "un 1 isolé ne surenchérit pas");
 });
 
@@ -217,10 +217,10 @@ test("retraitsEspoirDefensif : chaque d8 ≥ 7 retire 1 échec", () => {
   assert.equal(règles.retraitsEspoirDefensif([]), 0);
 });
 
-test("resoudreJetDefensif : échecs bruts (paire de 1 incluse) puis retraits, plancher à 0", () => {
-  // [1, 1, 2] SD 3 : 3 échecs + 2 (paire de 1) = 5
+test("resoudreJetDefensif : échecs bruts (double 1 inclus) puis retraits, plancher à 0", () => {
+  // [1, 1, 2] SD 3 : 3 échecs + 1 (double 1 = 3 au total) = 4
   let r = règles.resoudreJetDefensif({ valeurs: [1, 1, 2], sd: 3, defense: 1, pointsSocle: 2 });
-  assert.deepEqual([r.echecs, r.retraits, r.echecsFinaux], [5, 3, 2]);
+  assert.deepEqual([r.echecs, r.retraits, r.echecsFinaux], [4, 3, 1]);
 
   r = règles.resoudreJetDefensif({ valeurs: [1, 1, 2], sd: 3, defense: 1, pointsSocle: 2, pointsSpecialite: 1, retraitsEspoir: 1 });
   assert.deepEqual([r.retraits, r.echecsFinaux], [5, 0], "tous les retraits s'additionnent, plancher à 0");
@@ -228,7 +228,7 @@ test("resoudreJetDefensif : échecs bruts (paire de 1 incluse) puis retraits, pl
   r = règles.resoudreJetDefensif({ valeurs: [4, 5], sd: 3 });
   assert.deepEqual([r.echecs, r.retraits, r.echecsFinaux], [0, 0, 0]);
 
-  // 1 seul dé (1 dose d'intoxication) : jamais de paire de 1
+  // 1 seul dé (1 dose d'intoxication) : jamais de double 1
   r = règles.resoudreJetDefensif({ valeurs: [1], sd: 3, defense: 1 });
   assert.deepEqual([r.echecs, r.echecsFinaux], [1, 0], "VIG 2-3 : une dose unique n'intoxique jamais (option A du Manuel)");
 });
