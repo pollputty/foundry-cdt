@@ -1804,13 +1804,14 @@ class CdTCreationPersonnage extends foundry.applications.api.ApplicationV2 {
 
     let richesse = 0;
     let profLabel = "";
-    let competencesCles = "";
     if (d.milieu && d.champ && d.metier && d.profession) {
       const metier = CDT_PROFESSIONS[d.milieu].champs[d.champ].metiers[d.metier];
       const prof = metier.professions[d.profession];
       richesse = metier.richesse;
       profLabel = prof.label;
-      competencesCles = [...metier.socles, ...prof.specialites].join(", ");
+    }
+    if (d.milieuOrigine) {
+      richesse += CDT_MILIEUX_ORIGINE[d.milieuOrigine].richesse ?? 0;
     }
 
     const exp = CDT_EXPERIENCES.find(e => e.id === d.experience);
@@ -1837,7 +1838,6 @@ class CdTCreationPersonnage extends foundry.applications.api.ApplicationV2 {
           maitrise:  mFolie,
           intuition: iFolie,
           vitesse:   c.agilite + c.vigueur + 2,
-          richesse:  richesse,
         },
         jauges: {
           reserve:  { valeur: v.reserve, max: v.reserve },
@@ -1850,14 +1850,9 @@ class CdTCreationPersonnage extends foundry.applications.api.ApplicationV2 {
         },
         seuilDifficulte: 3,
         malusSD: 0,
-        competencesCles: competencesCles,
-        declencheur: d.declencheur ?? "",
+        rangRichesse: Math.max(0, richesse),
+        declencheurs: d.declencheur ?? "",
         rituelDecompression: d.rituel ?? "",
-        armes: {
-          arme1: { nom: "Poings", type: "corpsacorps", letalite: 23, blessure: "Superficielle" },
-          arme2: { nom: "", type: "corpsacorps", letalite: 18, blessure: "Superficielle" },
-        },
-        description: "",
         notes: exp ? `Expérience singulière : ${exp.label}\nSpécialités acquises : ${exp.spec1}, ${exp.spec2}${exp.special ? "\n⚠️ " + exp.special : ""}` : "",
       }
     };
