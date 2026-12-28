@@ -180,6 +180,19 @@ export function formulePerteTension(niveau) {
   }
 }
 
+/**
+ * Rang de richesse de départ (Manuel p. 92-93, p. 98-99) : profession +
+ * milieu d'origine + expérience, borné 0-10. Le « min : 1 » des expériences
+ * (Surendettement, Mis à la rue) est lu comme un plancher appliqué seulement
+ * si la richesse courante est ≥ 1 : un rang 0 reste 0.
+ */
+export function calculerRichesse({ profession = 0, origine = 0, special = "" } = {}) {
+  let richesse = profession + origine;
+  if (special.includes("Richesse +1")) richesse += 1;
+  if (special.includes("Richesse -1") && richesse > 0) richesse = Math.max(1, richesse - 1);
+  return Math.max(0, Math.min(10, richesse));
+}
+
 // ------------------------------------------------
 // BLESSURES : calcul des mises à jour d'un acteur
 // ------------------------------------------------

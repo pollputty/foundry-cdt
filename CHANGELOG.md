@@ -7,7 +7,7 @@
 - **Création de personnage** : la Tension de départ est égale à l'Angoisse (au lieu de 0).
 - **Création de personnage** : les **6 points de milieu** sont calculés et enregistrés (4 par le chaînage profession + 1 milieu d'origine + 1 expérience).
 - **Création de personnage** : compétences du parcours complètes et cumulées — 2 socles de milieu (choisis parmi 3), 2 socles de champ, 2 spécialités de métier, 3 spécialités de profession + 1 dans la spécialité doublée, 2 spécialités d'expérience (`ajouterPointsCompetences`).
-- **Création de personnage** : les effets « Spécial » de l'expérience singulière sont appliqués (Richesse ±1, Réserve max −1, Angoisse +1).
+- **Création de personnage** : les effets « Spécial » de l'expérience singulière sont appliqués (Richesse ±1, Réserve max −1, Angoisse +1). Richesse : profession + origine + expérience, bornée 0-10 ; le « min : 1 » des expériences est lu comme un plancher appliqué seulement si la richesse courante est ≥ 1 (un rang 0 reste 0).
 - **Création de personnage** : plafond d'Espoir à 6 (au lieu de 8), champ XP Espoir retiré.
 - **Seuil de difficulté** : calcul conforme à la feuille officielle (Manuel p. 539-540) — 3 + modificateur de Tension (18-20 +2, 15-17 +1, 14 0, 12-13 −1, 5-11 0, 3-4 +1, 0-2 +2) + modificateur de Réserve (0 → +2, 1-2 → +1) + `malusSD` (blessures, dettes de sommeil), borné 2..7. L'ancien barème (0-10 → 3 … 20 → 7) était faux.
 - **PLP** : niveau de la carte piochée selon le palier **et** les points de Folie (tableau p. 65/94) au lieu du seul palier.
@@ -33,7 +33,7 @@
 - Code mort supprimé : module orphelin `plp.js`, ancien jet d'attaque PJ, gabarit `dialogue-jet.html`, tableaux de données dupliqués.
 - Les compendiums livrés dans `packs/` sont l'unique source de vérité (plus de seed au démarrage).
 - Le système est explicitement **français uniquement** : l'ancien `lang/fr.json` (61 clés jamais utilisées) et l'entrée `languages` sont retirés.
-- **Tests** : harnais Node (`npm test`, 85 tests : statique, schéma ↔ templates, compétences, règles), ESLint 9 (`npm run lint`), workflow CI GitHub Actions. Aucune instance Foundry requise.
+- **Tests** : harnais Node (`npm test`, 86 tests : statique, schéma ↔ templates, compétences, règles), ESLint 9 (`npm run lint`), workflow CI GitHub Actions. Aucune instance Foundry requise.
 
 ## 0.5.1
 

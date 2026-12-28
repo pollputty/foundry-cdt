@@ -2534,6 +2534,12 @@ async function initialiserWiki() {
 <li><strong>Folie</strong> — 0 ou 1 point (−1 Maîtrise, +1 Intuition)</li>
 </ol>
 <p>À la fin, le personnage est créé automatiquement et sa fiche s'ouvre.</p>
+<h2>Points de milieu, compétences et richesse</h2>
+<ul>
+<li><strong>Points de milieu</strong> : 4 par le chaînage de la profession (milieu, champ, métier, profession) + 1 milieu d'origine + 1 expérience = 6.</li>
+<li><strong>Compétences</strong> : 2 socles de milieu (choisis parmi 3), 2 socles de champ, 2 spécialités de métier, 3 spécialités de profession + 1 dans la spécialité doublée, 2 spécialités d'expérience — cumulées.</li>
+<li><strong>Rang de richesse</strong> = profession + milieu d'origine (Laborieux −1, Politique +1) + expérience (Héritage +1, Surendettement / Mis à la rue −1), borné 0-10. Lecture retenue du « min : 1 » des expériences : le −1 n'est appliqué que si la richesse courante est ≥ 1, puis le rang est plancher à 1 (un personnage à 0 reste à 0).</li>
+</ul>
 <h2>👥 Personnages prétirés (12 au total)</h2>
 <p>12 personnages issus du manuel sont disponibles. Les 5 du kit de découverte (dont Isaac Haddad, variante de Nora) sont importés automatiquement au premier lancement du monde dans le dossier <strong>👥 Pré-tirés</strong>, compétences converties en objets. Pour les ré-importer : <code>CDT.importerPretires(true)</code> dans la console F12.</p>
 <p><strong>Kit de découverte :</strong></p>

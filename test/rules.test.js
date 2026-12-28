@@ -113,6 +113,15 @@ test("calculerApplicationBlessure : type inconnu = aucune mise à jour", () => {
   assert.equal(r.inconscient, false);
 });
 
+test("calculerRichesse : profession + origine + expérience, plancher 1 si un −1 s'applique, borné 0-10", () => {
+  assert.equal(règles.calculerRichesse({ profession: 5 }), 5);
+  assert.equal(règles.calculerRichesse({ profession: 5, special: "Richesse +1" }), 6, "Héritage");
+  assert.equal(règles.calculerRichesse({ profession: 5, special: "Richesse -1" }), 4, "Surendettement / Mis à la rue");
+  assert.equal(règles.calculerRichesse({ profession: 2, origine: -1, special: "Richesse -1" }), 1, "plancher 1");
+  assert.equal(règles.calculerRichesse({ profession: 1, origine: -1, special: "Richesse -1" }), 0, "un rang 0 reste 0 (lecture assumée)");
+  assert.equal(règles.calculerRichesse({ profession: 10, special: "Richesse +1" }), 10, "borné à 10");
+});
+
 function systemeMental({ xpFolie = 0, folie = 0, xpEspoir = 0, espoir = 0, maitrise = -3, intuition = -6 } = {}) {
   return {
     variables: { maitrise, intuition },

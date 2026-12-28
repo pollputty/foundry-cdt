@@ -4,6 +4,7 @@
 // ================================================
 
 import { ajouterPointsCompetences } from "./competences.js";
+import { calculerRichesse } from "./rules.js";
 
 const echapper = (texte) => foundry.utils.escapeHTML(String(texte ?? ""));
 
@@ -1837,14 +1838,12 @@ class CdTCreationPersonnage extends foundry.applications.api.ApplicationV2 {
     const milieux = {};
     const ajouterMilieu = (cle) => { if (cle) milieux[cle] = (milieux[cle] ?? 0) + 1; };
 
-    let richesse = 0;
     let profLabel = "";
     let metier = null;
     let prof = null;
     if (d.milieu && d.champ && d.metier && d.profession) {
       metier = CDT_PROFESSIONS[d.milieu].champs[d.champ].metiers[d.metier];
       prof = metier.professions[d.profession];
-      richesse = metier.richesse;
       profLabel = prof.label;
       ajouterMilieu(d.milieu);
       ajouterMilieu(CDT_PROFESSIONS[d.milieu].champs[d.champ].milieu);
@@ -1852,7 +1851,6 @@ class CdTCreationPersonnage extends foundry.applications.api.ApplicationV2 {
       ajouterMilieu(prof.milieu);
     }
     if (d.milieuOrigine) {
-      richesse += CDT_MILIEUX_ORIGINE[d.milieuOrigine].richesse ?? 0;
       ajouterMilieu(d.milieuOrigine);
     }
 
@@ -1861,8 +1859,11 @@ class CdTCreationPersonnage extends foundry.applications.api.ApplicationV2 {
 
     // Effets « Spécial » de l'expérience singulière (Manuel p. 98-99).
     const special = exp?.special ?? "";
-    if (special.includes("Richesse +1")) richesse += 1;
-    if (special.includes("Richesse -1") && richesse > 0) richesse = Math.max(1, richesse - 1);
+    const richesseFinale = calculerRichesse({
+      profession: metier ? metier.richesse : 0,
+      origine: d.milieuOrigine ? (CDT_MILIEUX_ORIGINE[d.milieuOrigine].richesse ?? 0) : 0,
+      special,
+    });
     const reserveMax = Math.max(1, v.reserve - (special.includes("Réserve max -1") ? 1 : 0));
     const angoisse = v.angoisse + (special.includes("Angoisse +1") ? 1 : 0);
 
@@ -1901,7 +1902,7 @@ class CdTCreationPersonnage extends foundry.applications.api.ApplicationV2 {
         },
         seuilDifficulte: 3,
         malusSD: 0,
-        rangRichesse: Math.max(0, Math.min(10, richesse)),
+        rangRichesse: richesseFinale,
         milieux,
         declencheurs: d.declencheur ?? "",
         rituelDecompression: d.rituel ?? "",
