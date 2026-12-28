@@ -112,13 +112,35 @@ export const LABELS_MILIEUX = {
 // SEUIL DE DIFFICULTÉ ET PALIER PLP
 // ------------------------------------------------
 
-/** SD de base selon la Tension (wiki p.7) : 0-10 → 3, 11-13 → 4, 14-16 → 5, 17-19 → 6, 20 → 7. */
-export function calculerSD(tension) {
-  if (tension <= 10) return 3;
-  if (tension <= 13) return 4;
-  if (tension <= 16) return 5;
-  if (tension <= 19) return 6;
-  return 7;
+/**
+ * Modificateur de SD dû à la Tension (feuille officielle v1.0, Manuel p. 539-540) :
+ * 18-20 → +2 ; 15-17 → +1 ; 14 → 0 ; 12-13 → −1 (Tension optimale) ; 5-11 → 0 ;
+ * 3-4 → +1 ; 0-2 → +2.
+ */
+export function modificateurSDTension(tension) {
+  if (tension >= 18) return 2;
+  if (tension >= 15) return 1;
+  if (tension === 14) return 0;
+  if (tension >= 12) return -1;
+  if (tension >= 5) return 0;
+  if (tension >= 3) return 1;
+  return 2;
+}
+
+/** Modificateur de SD dû à la Réserve : 0 → +2 ; 1-2 → +1 ; 3+ → 0. */
+export function modificateurSDReserve(reserve) {
+  if (reserve <= 0) return 2;
+  if (reserve <= 2) return 1;
+  return 0;
+}
+
+/**
+ * SD de base : 3 + modificateur de Tension + modificateur de Réserve, borné 2..7
+ * (7 = arrêt cardiaque). Les blessures et les dettes de sommeil s'ajoutent
+ * ensuite via `malusSD`.
+ */
+export function calculerSD(tension, reserve = 3) {
+  return Math.min(7, Math.max(2, 3 + modificateurSDTension(tension) + modificateurSDReserve(reserve)));
 }
 
 /** Palier (niveau) de carte PLP tirée sur un jet de Maîtrise raté. */
@@ -127,6 +149,24 @@ export function calculerPalierPLP(tension) {
   if (tension >= 17) return 3;
   if (tension >= 14) return 2;
   return 1;
+}
+
+/**
+ * Niveau de la carte PLP piochée selon le palier (11 / 14 / 17 / 20) et les
+ * points de folie (Manuel p. 65, tableau p. 94). Lignes = folie.
+ */
+const TABLE_NIVEAU_PLP = [
+  [1, 1, 2, 2], // folie 0
+  [1, 2, 2, 2], // folie 1-3
+  [1, 2, 3, 3], // folie 4-5
+  [1, 2, 3, 4], // folie 6-7
+  [2, 3, 4, 4], // folie 8
+];
+
+export function niveauPLP(tension, folie = 0) {
+  const palier = calculerPalierPLP(tension);
+  const ligne = folie <= 0 ? 0 : folie <= 3 ? 1 : folie <= 5 ? 2 : folie <= 7 ? 3 : 4;
+  return TABLE_NIVEAU_PLP[ligne][palier - 1];
 }
 
 /** Formule de perte de Tension d'une carte PLP selon son niveau. */
@@ -175,7 +215,7 @@ export function calculerApplicationBlessure(system, typeBlessure) {
 
 /**
  * Gagne `montant` XP de Folie : 8 XP → +1 Folie, −1 Maîtrise, +1 Intuition ;
- * tous les 4 points de Folie → nouvelle Révélation.
+ * tous les 4 XP de Folie → nouvelle Révélation (Manuel p. 63, p. 456).
  * @returns {{ updates: object, messages: string[], nouvelXP: number, nouvelleFolie: number }}
  */
 export function calculerGainXPFolie(system, montant = 1) {
@@ -190,16 +230,20 @@ export function calculerGainXPFolie(system, montant = 1) {
   let nouvelleIntuition = intuitionActuelle;
   const messages = [];
 
+  // Révélation à chaque case de 4 XP franchie (1 point de Folie = 8 XP).
+  const totalAvant = folieActuelle * 8 + xpActuel;
+  const totalApres = totalAvant + montant;
+  const revelations = Math.floor(totalApres / 4) - Math.floor(totalAvant / 4);
+
   while (nouvelXP >= 8) {
     nouvelXP -= 8;
     nouvelleFolie += 1;
     nouvelleMaitrise -= 1;
     nouvelleIntuition += 1;
     messages.push(`💀 <b>+1 Folie !</b> Maîtrise -1, Intuition +1`);
-
-    if (nouvelleFolie % 4 === 0) {
-      messages.push(`🔮 <b>Nouvelle Révélation !</b> (${nouvelleFolie} points de Folie)`);
-    }
+  }
+  for (let i = 0; i < revelations; i++) {
+    messages.push(`🔮 <b>Nouvelle Révélation !</b> (${4 * (Math.floor(totalAvant / 4) + i + 1)} XP de Folie)`);
   }
 
   const updates = { "system.jauges.folie.xp": nouvelXP };
@@ -210,29 +254,6 @@ export function calculerGainXPFolie(system, montant = 1) {
   }
 
   return { updates, messages, nouvelXP, nouvelleFolie };
-}
-
-/**
- * Gagne `montant` XP d'Espoir : 8 XP → +1 Espoir permanent.
- * @returns {{ updates: object, bonusEspoir: number, nouvelXP: number }}
- */
-export function calculerGainXPEspoir(system, montant = 1) {
-  const xpActuel = system.jauges?.espoir?.xp ?? 0;
-  const espoirActuel = system.jauges?.espoir?.valeur ?? 0;
-
-  let nouvelXP = xpActuel + montant;
-  let bonusEspoir = 0;
-  while (nouvelXP >= 8) {
-    nouvelXP -= 8;
-    bonusEspoir++;
-  }
-
-  const updates = { "system.jauges.espoir.xp": nouvelXP };
-  if (bonusEspoir > 0) {
-    updates["system.jauges.espoir.valeur"] = espoirActuel + bonusEspoir;
-  }
-
-  return { updates, bonusEspoir, nouvelXP };
 }
 
 // ------------------------------------------------

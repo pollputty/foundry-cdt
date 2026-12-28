@@ -163,3 +163,31 @@ test("compendium : chaque socle a au moins une spécialité rattachée", () => {
     assert.ok(specialites.some((s) => s.system.socle === cle), `socle sans spécialité : ${cle}`);
   }
 });
+
+test("ajouterPointsCompetences : cumule les points sur une compétence déjà portée", async () => {
+  const doc = (name) => ({
+    name,
+    system: { categorie: "specialite", valeur: 0 },
+    toObject: () => ({ name, type: "competence", system: { categorie: "specialite", valeur: 0 } }),
+  });
+  game.packs.set("chants-de-tindalos.competences", {
+    getDocuments: async () => [doc("Observer"), doc("Écouter")],
+  });
+  const items = [];
+  const actor = {
+    items,
+    createEmbeddedDocuments: async (type, data) => data.map((d) => {
+      const it = { name: d.name, type: "competence", system: { ...d.system } };
+      it.update = async (u) => { it.system.valeur = u["system.valeur"]; };
+      items.push(it);
+      return it;
+    }),
+  };
+  // Gardien : métier (Observer, Écouter) + profession (Observer, Écouter, Réparation)
+  // + spécialité doublée (Observer) → Observer 3, Écouter 2
+  const nb = await comp.ajouterPointsCompetences(actor, ["Observer", "Écouter", "Observer", "Écouter", "Observer"]);
+  assert.equal(nb, 5);
+  assert.equal(items.find((i) => i.name === "Observer").system.valeur, 3);
+  assert.equal(items.find((i) => i.name === "Écouter").system.valeur, 2);
+  assert.equal(items.length, 2, "aucun doublon d'item créé");
+});

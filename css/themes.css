@@ -95,7 +95,6 @@
   .xp-cases .xp-case:nth-child(4) { border-right: 2px solid var(--accent); }
   .tension-case.palier { border-left: 2px solid var(--accent); }
   .tension-case.mort { border-left: 2px solid var(--t5); }
-  #xp-espoir-cases .xp-case.active { background: var(--c-espoir); border-color: var(--c-espoir); }
   #xp-folie-cases .xp-case.active { background: var(--c-folie); border-color: var(--c-folie); }
   .tension-cases:not(.onirisme-cases) .tension-case:nth-child(-n+10).active { background: var(--t1); border-color: var(--t1); }
   .tension-cases:not(.onirisme-cases) .tension-case:nth-child(n+11):nth-child(-n+13).active { background: var(--t2); border-color: var(--t2); }

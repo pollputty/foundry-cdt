@@ -3,7 +3,7 @@
 // Les Chants de Tindalos — Foundry VTT
 // ================================================
 
-import { ajouterCompetencesParNoms } from "./competences.js";
+import { ajouterPointsCompetences } from "./competences.js";
 
 const echapper = (texte) => foundry.utils.escapeHTML(String(texte ?? ""));
 
@@ -1245,15 +1245,21 @@ class CdTCreationPersonnage extends foundry.applications.api.ApplicationV2 {
       declencheur: null,
       folie: 0,
       milieuxPoints: {},
+      soclesMilieu: [],
       competencesSocles: {},
       competencesSpecialites: {},
       richesse: 0,
     };
   }
 
+  // Points dépensés dans une caractéristique (Manuel p. 81) : rang 1 = 1 pt,
+  // puis 1 pt par rang, et le passage 4 → 5 coûte 2 points.
+  static COUTS_CARAC = [0, 1, 2, 3, 4, 6];
+
   get pointsCaracRestants() {
-    const total = Object.values(this.data.caracteristiques).reduce((s, v) => s + v, 0);
-    return 12 - total + 5; // on part avec 5 (1 par carac)
+    const total = Object.values(this.data.caracteristiques)
+      .reduce((s, v) => s + (CdTCreationPersonnage.COUTS_CARAC[v] ?? 0), 0);
+    return 12 - total;
   }
 
   get pointsVarRestants() {
@@ -1349,7 +1355,7 @@ class CdTCreationPersonnage extends foundry.applications.api.ApplicationV2 {
   }
 
   _rowCarac(id, icone, label, valeur) {
-    const couts = [0, 1, 2, 3, 4, 6];
+    const couts = [0, 4, 3, 2, 2, 1]; // Coût en points de Réserve (Manuel p. 81)
     const defenses = [0, 0, 1, 1, 2, 2];
     const cout = couts[valeur] ?? 0;
     const defense = defenses[valeur] ?? 0;
@@ -1420,8 +1426,15 @@ class CdTCreationPersonnage extends foundry.applications.api.ApplicationV2 {
       html += `</div>`;
     } else if (!d.champ) {
       const milieu = CDT_PROFESSIONS[d.milieu];
-      html += `<p><b>${milieu.icone} ${milieu.label}</b> → Choisissez un <strong>champ</strong> :</p>`;
-      html += `<p style="color:#666;font-size:0.85em;">Socles de milieu : ${milieu.socles.join(", ")}</p>`;
+      const choisis = d.soclesMilieu ?? [];
+      html += `<p><b>${milieu.icone} ${milieu.label}</b> — Choisissez <strong>2 socles de milieu</strong> parmi 3 (1 point dans chacun) :</p>`;
+      html += `<div class="cdt-choix-grid">`;
+      for (const socle of milieu.socles) {
+        const actif = choisis.includes(socle) ? "selected" : "";
+        html += `<button class="cdt-choix-btn ${actif}" data-action="choix-socle-milieu" data-val="${echapper(socle)}">${echapper(socle)}</button>`;
+      }
+      html += `</div>`;
+      html += `<p>Choisissez un <strong>champ</strong> :</p>`;
       html += `<div class="cdt-choix-grid">`;
       for (const [id, ch] of Object.entries(milieu.champs)) {
         html += `<button class="cdt-choix-btn" data-action="choix-champ" data-val="${id}">${ch.label}<br><small>${ch.socles.join(", ")}</small></button>`;
@@ -1704,7 +1717,17 @@ class CdTCreationPersonnage extends foundry.applications.api.ApplicationV2 {
 
     // Etape 3 : profession
     html.querySelectorAll("[data-action='choix-milieu']").forEach(btn => {
-      btn.addEventListener("click", () => { this.data.milieu = btn.dataset.val; this._refresh(); });
+      btn.addEventListener("click", () => { this.data.milieu = btn.dataset.val; this.data.soclesMilieu = []; this._refresh(); });
+    });
+    html.querySelectorAll("[data-action='choix-socle-milieu']").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const val = btn.dataset.val;
+        const liste = this.data.soclesMilieu ?? (this.data.soclesMilieu = []);
+        const i = liste.indexOf(val);
+        if (i >= 0) liste.splice(i, 1);
+        else if (liste.length < 2) liste.push(val);
+        this._refresh();
+      });
     });
     html.querySelectorAll("[data-action='choix-champ']").forEach(btn => {
       btn.addEventListener("click", () => { this.data.champ = btn.dataset.val; this._refresh(); });
@@ -1799,22 +1822,49 @@ class CdTCreationPersonnage extends foundry.applications.api.ApplicationV2 {
     const d = this.data;
     const c = d.caracteristiques;
     const v = d.variables;
+
+    if (d.milieu && (d.soclesMilieu ?? []).length !== 2) {
+      ui.notifications.warn("⚠️ Choisissez 2 socles de milieu (étape Profession) avant de créer le personnage.");
+      return;
+    }
+
     const mFolie = d.folie === 1 ? v.maitrise - 1 : v.maitrise;
     const iFolie = d.folie === 1 ? v.intuition + 1 : v.intuition;
 
+    // Points de milieu (Manuel p. 80-81, p. 92-93) : 4 par le chaînage de la
+    // profession (milieu, champ, métier, profession) + 1 milieu d'origine
+    // + 1 expérience singulière = 6.
+    const milieux = {};
+    const ajouterMilieu = (cle) => { if (cle) milieux[cle] = (milieux[cle] ?? 0) + 1; };
+
     let richesse = 0;
     let profLabel = "";
+    let metier = null;
+    let prof = null;
     if (d.milieu && d.champ && d.metier && d.profession) {
-      const metier = CDT_PROFESSIONS[d.milieu].champs[d.champ].metiers[d.metier];
-      const prof = metier.professions[d.profession];
+      metier = CDT_PROFESSIONS[d.milieu].champs[d.champ].metiers[d.metier];
+      prof = metier.professions[d.profession];
       richesse = metier.richesse;
       profLabel = prof.label;
+      ajouterMilieu(d.milieu);
+      ajouterMilieu(CDT_PROFESSIONS[d.milieu].champs[d.champ].milieu);
+      ajouterMilieu(metier.milieu);
+      ajouterMilieu(prof.milieu);
     }
     if (d.milieuOrigine) {
       richesse += CDT_MILIEUX_ORIGINE[d.milieuOrigine].richesse ?? 0;
+      ajouterMilieu(d.milieuOrigine);
     }
 
     const exp = CDT_EXPERIENCES.find(e => e.id === d.experience);
+    if (exp) ajouterMilieu(exp.milieu);
+
+    // Effets « Spécial » de l'expérience singulière (Manuel p. 98-99).
+    const special = exp?.special ?? "";
+    if (special.includes("Richesse +1")) richesse += 1;
+    if (special.includes("Richesse -1") && richesse > 0) richesse = Math.max(1, richesse - 1);
+    const reserveMax = Math.max(1, v.reserve - (special.includes("Réserve max -1") ? 1 : 0));
+    const angoisse = v.angoisse + (special.includes("Angoisse +1") ? 1 : 0);
 
     const actorData = {
       name: d.nom || "Nouveau personnage",
@@ -1840,17 +1890,19 @@ class CdTCreationPersonnage extends foundry.applications.api.ApplicationV2 {
           vitesse:   c.agilite + c.vigueur + 2,
         },
         jauges: {
-          reserve:  { valeur: v.reserve, max: v.reserve },
-          tension:  { valeur: 0, max: 20 },
-          angoisse: { valeur: v.angoisse },
-          espoir:   { valeur: v.espoir, max: 8, xp: 0 },
+          reserve:  { valeur: reserveMax, max: reserveMax },
+          // La Tension de départ est égale à l'Angoisse (Manuel p. 63).
+          tension:  { valeur: angoisse, max: 20 },
+          angoisse: { valeur: angoisse },
+          espoir:   { valeur: v.espoir, max: 6 },
           folie:    { valeur: d.folie,   max: 8, xp: 0 },
           blessures: "",
           onirisme: { valeur: 0, max: 20 },
         },
         seuilDifficulte: 3,
         malusSD: 0,
-        rangRichesse: Math.max(0, richesse),
+        rangRichesse: Math.max(0, Math.min(10, richesse)),
+        milieux,
         declencheurs: d.declencheur ?? "",
         rituelDecompression: d.rituel ?? "",
         notes: exp ? `Expérience singulière : ${exp.label}\nSpécialités acquises : ${exp.spec1}, ${exp.spec2}${exp.special ? "\n⚠️ " + exp.special : ""}` : "",
@@ -1859,18 +1911,21 @@ class CdTCreationPersonnage extends foundry.applications.api.ApplicationV2 {
 
     const acteur = await Actor.create(actorData);
 
-    // Compétences suggérées par le parcours (métier + profession + expérience),
-    // ajoutées depuis le compendium avec 1 point chacune — à ajuster sur la fiche.
+    // Compétences du parcours (Manuel p. 81, p. 92-93) : 2 socles de milieu,
+    // 2 socles de champ, 2 spécialités de métier, 3 spécialités de profession
+    // + 1 dans la spécialité doublée, 2 spécialités d'expérience — cumulées.
     try {
       const nomsCompetences = [];
-      if (d.milieu && d.champ && d.metier && d.profession) {
-        const metier = CDT_PROFESSIONS[d.milieu].champs[d.champ].metiers[d.metier];
-        const prof = metier.professions[d.profession];
-        nomsCompetences.push(...(metier.socles ?? []), ...(prof.specialites ?? []));
+      if (metier && prof) {
+        nomsCompetences.push(...(d.soclesMilieu ?? []));
+        nomsCompetences.push(...(CDT_PROFESSIONS[d.milieu].champs[d.champ].socles ?? []));
+        nomsCompetences.push(...(metier.socles ?? []));
+        nomsCompetences.push(...(prof.specialites ?? []));
+        if (prof.specialiteBonus) nomsCompetences.push(prof.specialiteBonus);
       }
       if (exp) nomsCompetences.push(exp.spec1, exp.spec2);
-      const nb = await ajouterCompetencesParNoms(acteur, nomsCompetences, 1);
-      if (nb) ui.notifications.info(`📜 ${nb} compétence(s) ajoutée(s) depuis le compendium.`);
+      const nb = await ajouterPointsCompetences(acteur, nomsCompetences);
+      if (nb) ui.notifications.info(`📜 ${nb} point(s) de compétence ajouté(s) depuis le compendium.`);
     } catch (e) {
       console.error("CDT | Ajout des compétences du parcours :", e);
     }

@@ -5,17 +5,37 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as règles from "../module/rules.js";
 
-test("calculerSD suit le barème de Tension 0-10 / 11-13 / 14-16 / 17-19 / 20", () => {
+test("calculerSD : 3 + modificateur de Tension (18-20 +2, 15-17 +1, 14 0, 12-13 −1, 5-11 0, 3-4 +1, 0-2 +2)", () => {
   const attendu = [
-    [0, 3], [5, 3], [10, 3],
-    [11, 4], [13, 4],
-    [14, 5], [16, 5],
-    [17, 6], [19, 6],
-    [20, 7],
+    [0, 5], [2, 5],
+    [3, 4], [4, 4],
+    [5, 3], [10, 3], [11, 3],
+    [12, 2], [13, 2],
+    [14, 3],
+    [15, 4], [17, 4],
+    [18, 5], [20, 5],
   ];
   for (const [tension, sd] of attendu) {
     assert.equal(règles.calculerSD(tension), sd, `Tension ${tension} → SD ${sd}`);
   }
+});
+
+test("calculerSD : modificateur de Réserve (0 → +2, 1-2 → +1, 3+ → 0) et bornes 2..7", () => {
+  assert.equal(règles.calculerSD(10, 0), 5, "Réserve 0 : +2");
+  assert.equal(règles.calculerSD(10, 1), 4, "Réserve 1 : +1");
+  assert.equal(règles.calculerSD(10, 2), 4, "Réserve 2 : +1");
+  assert.equal(règles.calculerSD(10, 3), 3, "Réserve 3 : 0");
+  // Contrôle croisé Manuel p. 69 : Tension 17 (+1), Réserve 1 (+1), blessure sérieuse (+2) → 7+
+  assert.equal(règles.calculerSD(17, 1) + 2, 7);
+  assert.equal(règles.calculerSD(20, 0), 7, "plancher haut à 7");
+});
+
+test("niveauPLP : table paliers 11/14/17/20 × points de Folie", () => {
+  assert.deepEqual([11, 14, 17, 20].map(t => règles.niveauPLP(t, 0)), [1, 1, 2, 2]);
+  assert.deepEqual([11, 14, 17, 20].map(t => règles.niveauPLP(t, 2)), [1, 2, 2, 2]);
+  assert.deepEqual([11, 14, 17, 20].map(t => règles.niveauPLP(t, 5)), [1, 2, 3, 3]);
+  assert.deepEqual([11, 14, 17, 20].map(t => règles.niveauPLP(t, 7)), [1, 2, 3, 4]);
+  assert.deepEqual([11, 14, 17, 20].map(t => règles.niveauPLP(t, 8)), [2, 3, 4, 4]);
 });
 
 test("calculerPalierPLP suit les paliers 11 / 14 / 17 / 20", () => {
@@ -111,7 +131,7 @@ test("calculerGainXPFolie : pas de montée sous 8 XP", () => {
   assert.deepEqual(r.messages, []);
 });
 
-test("calculerGainXPFolie : 8 XP → +1 Folie, Maîtrise −1, Intuition +1", () => {
+test("calculerGainXPFolie : 8 XP → +1 Folie, Maîtrise −1, Intuition +1, Révélation à 8 XP", () => {
   const r = règles.calculerGainXPFolie(systemeMental({ xpFolie: 7 }), 1);
   assert.equal(r.nouvelXP, 0);
   assert.equal(r.nouvelleFolie, 1);
@@ -119,24 +139,33 @@ test("calculerGainXPFolie : 8 XP → +1 Folie, Maîtrise −1, Intuition +1", ()
   assert.equal(r.updates["system.variables.maitrise"], -4);
   assert.equal(r.updates["system.variables.intuition"], -5);
   assert.equal(r.updates["system.jauges.folie.xp"], 0);
-  assert.equal(r.messages.length, 1);
+  assert.equal(r.messages.length, 2, "1 Folie + 1 Révélation (8 XP)");
 });
 
-test("calculerGainXPFolie : 16 XP d'un coup → 2 Folies, Maîtrise −2, Intuition +2", () => {
+test("calculerGainXPFolie : 16 XP d'un coup → 2 Folies, Maîtrise −2, Intuition +2, 4 Révélations", () => {
   const r = règles.calculerGainXPFolie(systemeMental({ xpFolie: 0 }), 16);
   assert.equal(r.nouvelXP, 0);
   assert.equal(r.nouvelleFolie, 2);
   assert.equal(r.updates["system.variables.maitrise"], -5);
   assert.equal(r.updates["system.variables.intuition"], -4);
-  assert.equal(r.messages.length, 2, "deux messages de montée");
+  assert.equal(r.messages.length, 6, "2 montées de Folie + 4 Révélations (4, 8, 12, 16 XP)");
 });
 
-test("calculerGainXPFolie : tous les 4 points de Folie → Révélation", () => {
-  const r = règles.calculerGainXPFolie(systemeMental({ folie: 3, xpFolie: 7 }), 1);
+test("calculerGainXPFolie : Révélation tous les 4 XP de Folie (Manuel p. 63)", () => {
+  // 3 XP + 1 = 4 XP : une Révélation, pas de point de Folie
+  let r = règles.calculerGainXPFolie(systemeMental({ xpFolie: 3 }), 1);
+  assert.equal(r.nouvelleFolie, 0);
+  assert.ok(r.messages.some((m) => m.includes("Nouvelle Révélation")), "Révélation à 4 XP");
+  assert.ok(!r.messages.some((m) => m.includes("+1 Folie")));
+
+  // 2 XP + 1 = 3 XP : rien
+  r = règles.calculerGainXPFolie(systemeMental({ xpFolie: 2 }), 1);
+  assert.ok(!r.messages.some((m) => m.includes("Nouvelle Révélation")));
+
+  // 3 points de Folie + 7 XP (31 XP) + 1 → 32 XP : 1 Révélation + 1 Folie
+  r = règles.calculerGainXPFolie(systemeMental({ folie: 3, xpFolie: 7 }), 1);
   assert.equal(r.nouvelleFolie, 4);
-  assert.ok(r.messages.some((m) => m.includes("Nouvelle Révélation")), "message de révélation présent");
-  const r2 = règles.calculerGainXPFolie(systemeMental({ folie: 4, xpFolie: 7 }), 1);
-  assert.ok(!r2.messages.some((m) => m.includes("Nouvelle Révélation")));
+  assert.equal(r.messages.filter((m) => m.includes("Nouvelle Révélation")).length, 1);
 });
 
 test("calculerGainXPFolie : 20 XP depuis 5 XP → 3 montées, 1 XP restant", () => {
@@ -145,27 +174,6 @@ test("calculerGainXPFolie : 20 XP depuis 5 XP → 3 montées, 1 XP restant", () 
   assert.equal(r.nouvelleFolie, 3);
   assert.equal(r.updates["system.variables.maitrise"], -2);
   assert.equal(r.updates["system.variables.intuition"], 5);
-});
-
-test("calculerGainXPEspoir : 8 XP → +1 Espoir permanent, reliquat conservé", () => {
-  const r = règles.calculerGainXPEspoir(systemeMental({ xpEspoir: 7, espoir: 2 }), 1);
-  assert.equal(r.bonusEspoir, 1);
-  assert.equal(r.nouvelXP, 0);
-  assert.equal(r.updates["system.jauges.espoir.valeur"], 3);
-  assert.equal(r.updates["system.jauges.espoir.xp"], 0);
-});
-
-test("calculerGainXPEspoir : pas de bonus sous 8 XP, valeur non modifiée", () => {
-  const r = règles.calculerGainXPEspoir(systemeMental({ xpEspoir: 2, espoir: 4 }), 1);
-  assert.equal(r.bonusEspoir, 0);
-  assert.deepEqual(r.updates, { "system.jauges.espoir.xp": 3 });
-});
-
-test("calculerGainXPEspoir : 17 XP → 2 Espoirs, 1 XP restant", () => {
-  const r = règles.calculerGainXPEspoir(systemeMental({ xpEspoir: 0, espoir: 0 }), 17);
-  assert.equal(r.bonusEspoir, 2);
-  assert.equal(r.nouvelXP, 1);
-  assert.equal(r.updates["system.jauges.espoir.valeur"], 2);
 });
 
 // ------------------------------------------------

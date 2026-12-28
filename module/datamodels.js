@@ -83,9 +83,8 @@ class PersonnageDataModel extends foundry.abstract.TypeDataModel {
           valeur: new NumberField({ initial: 7, min: 0, integer: true }),
         }),
         espoir: new SchemaField({
-          valeur: new NumberField({ initial: 0, min: 0, max: 8, integer: true }),
-          max:    new NumberField({ initial: 8, integer: true }),
-          xp:     new NumberField({ initial: 0, min: 0, integer: true }),
+          valeur: new NumberField({ initial: 0, min: 0, max: 6, integer: true }),
+          max:    new NumberField({ initial: 6, integer: true }),
         }),
         folie: new SchemaField({
           valeur: new NumberField({ initial: 0, min: 0, max: 8, integer: true }),

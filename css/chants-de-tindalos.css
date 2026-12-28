@@ -381,11 +381,6 @@
   opacity: 0.75;
 }
 
-.chants-de-tindalos #xp-espoir-cases .xp-case.active {
-  background: #c8a020;
-  border-color: #a07810;
-}
-
 .chants-de-tindalos #xp-folie-cases .xp-case.active {
   background: #6a1a7c;
   border-color: #5a0a6a;

@@ -298,6 +298,43 @@ async function ajouterCompetencesParNoms(actor, noms, valeur = 1) {
   return aCreer.length;
 }
 
+/**
+ * Ajoute 1 point dans chaque compétence nommée, en cumulant avec l'existant
+ * (une compétence déjà portée par l'acteur voit sa valeur augmenter de 1).
+ * Les noms absents du compendium sont ignorés (journalisés).
+ * @param {Actor} actor
+ * @param {string[]} noms
+ * @returns {Promise<number>} nombre de points ajoutés
+ */
+async function ajouterPointsCompetences(actor, noms) {
+  const pack = game.packs.get("chants-de-tindalos.competences");
+  if (!pack) return 0;
+  const docs = await pack.getDocuments();
+  const cleExistant = (nom, precision) => `${slugCompetence(nom)}|${slugCompetence(precision)}`;
+  const parCle = new Map(actor.items.filter(i => i.type === "competence")
+    .map(i => [cleExistant(i.name, i.system.precision), i]));
+  let ajoutes = 0;
+  for (const libelle of noms) {
+    const norm = normaliserNomCompetence(libelle);
+    if (!norm) continue;
+    const doc = docs.find(d => slugCompetence(d.name) === slugCompetence(norm.nom));
+    if (!doc) { console.log(`CDT | Compétence introuvable dans le compendium : ${libelle}`); continue; }
+    const cle = cleExistant(doc.name, norm.precision);
+    const existant = parCle.get(cle);
+    if (existant) {
+      await existant.update({ "system.valeur": (existant.system.valeur ?? 0) + 1 });
+    } else {
+      const data = doc.toObject();
+      data.system.valeur = 1;
+      if (norm.precision) data.system.precision = norm.precision;
+      const [cree] = await actor.createEmbeddedDocuments("Item", [data]);
+      parCle.set(cle, cree ?? { name: doc.name, system: { valeur: 1, precision: norm.precision } });
+    }
+    ajoutes++;
+  }
+  return ajoutes;
+}
+
 // ------------------------------------------------
 // MIGRATION : anciennes compétences (schéma fixe) → items
 // ------------------------------------------------
@@ -429,6 +466,7 @@ export {
   calculerDesCompetence,
   pointsDefensifsCompetences,
   ajouterCompetencesParNoms,
+  ajouterPointsCompetences,
   normaliserNomCompetence,
   itemsDepuisCompetencesLegacy,
   migrerCompetencesActeur,

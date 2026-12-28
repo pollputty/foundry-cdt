@@ -12,7 +12,6 @@ import {
   calculerPalierPLP,
   formulePerteTension,
   calculerGainXPFolie,
-  calculerGainXPEspoir,
   calculerApplicationBlessure,
   compterReussitesJet,
   resoudreDesEspoir,
@@ -20,6 +19,7 @@ import {
   retraitsEspoirDefensif,
   resoudreJetArcanes,
   resoudreNuitSommeil,
+  niveauPLP,
 } from "./rules.js";
 
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -176,27 +176,6 @@ async function gagnerXPFolie(acteur, montant = 1) {
         <b style="color:#6a1a7c;">🧠 +${montant} XP de Folie</b><br>
         XP Folie : <b>${nouvelXP} / 8</b>
         ${messages.length > 0 ? `<br>${messages.join("<br>")}` : ""}
-      </div>
-    `,
-  });
-}
-
-// ================================================
-// GAGNER XP ESPOIR
-// ================================================
-async function gagnerXPEspoir(acteur, montant = 1) {
-  const { updates, bonusEspoir, nouvelXP } = calculerGainXPEspoir(acteur.system, montant);
-  await acteur.update(updates);
-
-  await ChatMessage.create({
-    speaker: ChatMessage.getSpeaker({ actor: acteur }),
-    whisper: destinatairesPrives(acteur),
-    content: `
-      <div style="background:#f0f0d0;border:1px solid #c8a020;
-                  padding:8px;border-radius:4px;">
-        <b style="color:#8b6010;">✨ +${montant} XP d'Espoir</b><br>
-        XP Espoir : <b>${nouvelXP} / 8</b>
-        ${bonusEspoir > 0 ? `<br>⭐ <b>+${bonusEspoir} Espoir permanent !</b>` : ""}
       </div>
     `,
   });
@@ -384,7 +363,6 @@ Hooks.once("init", function () {
     CdTFeuilleCreature,
     piocherCartePLP,
     gagnerXPFolie,
-    gagnerXPEspoir,
   };
 
   CONFIG.Actor.documentClass = CdTActeur;
@@ -494,14 +472,16 @@ Hooks.on("renderActorDirectory", (app, html) => {
 // ================================================
 class CdTActeur extends Actor {
 
-  // Seule source du calcul dérivé du SD pour tous les types d'acteurs
-  // (calculerSD : 0-10 → 3, 11-13 → 4, 14-16 → 5, 17-19 → 6, 20 → 7, + malusSD).
+  // Seule source du calcul dérivé du SD pour tous les types d'acteurs :
+  // 3 + modificateur de Tension + modificateur de Réserve (feuille officielle
+  // v1.0, Manuel p. 539-540) + malusSD (blessures, dettes de sommeil), borné 2..7.
   prepareData() {
     super.prepareData();
     const system = this.system;
     const tension = system.jauges?.tension?.valeur ?? 0;
+    const reserve = system.jauges?.reserve?.valeur ?? 3;
     const malusSD = system.malusSD ?? 0;
-    system.seuilDifficulte = Math.min(7, Math.max(2, calculerSD(tension) + malusSD));
+    system.seuilDifficulte = Math.min(7, Math.max(2, calculerSD(tension, reserve) + malusSD));
   }
 }
 
@@ -663,29 +643,6 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
         this.actor.update({
           "system.jauges.onirisme.valeur": Math.max(0, Math.min(20, nouvelOnirisme))
         });
-      });
-    });
-
-    // --- CASES XP ESPOIR CLIQUABLES ---
-    const xpEspoirActuel = this.actor.system.jauges?.espoir?.xp ?? 0;
-    html.querySelectorAll("#xp-espoir-cases .xp-case").forEach((caseEl) => {
-      const valeur = Number(caseEl.dataset.valeur);
-      if (valeur <= xpEspoirActuel) caseEl.classList.add("active");
-      else caseEl.classList.remove("active");
-
-      caseEl.addEventListener("click", (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        const val = Number(ev.currentTarget.dataset.valeur);
-        const xpCourant = this.actor.system.jauges?.espoir?.xp ?? 0;
-        const nouvelXP = val === xpCourant ? val - 1 : val;
-        if (nouvelXP >= 8) {
-          gagnerXPEspoir(this.actor, 8 - xpCourant);
-        } else {
-          this.actor.update({
-            "system.jauges.espoir.xp": Math.max(0, Math.min(7, nouvelXP))
-          });
-        }
       });
     });
 
@@ -1223,10 +1180,6 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
       await gagnerXPFolie(this.actor, 2);
     }
 
-    if (succes) {
-      await gagnerXPEspoir(this.actor, 1);
-    }
-
     const texte = succes
       ? `✅ <b>Maîtrise réussie !</b> (${total} ≥ ${tension})`
       : `💀 <b>Perd les pédales !</b> (${total} < ${tension})`;
@@ -1248,7 +1201,8 @@ html.querySelectorAll(".pnj-possession-item input[type='checkbox']").forEach((ch
     });
 
     if (!succes) {
-      const palier = calculerPalierPLP(tension);
+      const folie = system.jauges?.folie?.valeur ?? 0;
+      const palier = niveauPLP(tension, folie);
       const palierFinal = roll.total === 1 ? Math.min(palier + 1, 4) : palier;
       await piocherCartePLP(palierFinal, this.actor);
       // 1 naturel : +2 XP Folie au total (déjà accordés ci-dessus), pas +3
@@ -2390,14 +2344,21 @@ async function initialiserWiki() {
 <h1>🎲 Résolution des Actions</h1>
 <p>Lancez un pool de d6 égal à votre caractéristique (+ compétence). Chaque dé ≥ SD = réussite. Double 6 = réussite bonus.</p>
 <h2>Seuil de Difficulté (SD)</h2>
+<p>SD = 3 + modificateur de Tension + modificateur de Réserve + blessures et dettes de sommeil (borné 2 à 7 ; 7+ = arrêt cardiaque).</p>
 <table>
-<thead><tr><th>Tension</th><th>SD</th></tr></thead>
+<thead><tr><th>Source</th><th>Modificateur</th></tr></thead>
 <tbody>
-<tr><td>0-10</td><td>3+</td></tr>
-<tr><td>11-13</td><td>4+</td></tr>
-<tr><td>14-16</td><td>5+</td></tr>
-<tr><td>17-19</td><td>6+</td></tr>
-<tr><td>20</td><td>7+</td></tr>
+<tr><td>Tension 18-20</td><td>+2</td></tr>
+<tr><td>Tension 15-17</td><td>+1</td></tr>
+<tr><td>Tension 14</td><td>0</td></tr>
+<tr><td>Tension 12-13 (optimale)</td><td>−1</td></tr>
+<tr><td>Tension 5-11</td><td>0</td></tr>
+<tr><td>Tension 3-4</td><td>+1</td></tr>
+<tr><td>Tension 0-2</td><td>+2</td></tr>
+<tr><td>Réserve 0</td><td>+2</td></tr>
+<tr><td>Réserve 1-2</td><td>+1</td></tr>
+<tr><td>Blessure modérée / sérieuse</td><td>+1 / +2</td></tr>
+<tr><td>Dettes de sommeil (toutes les 2)</td><td>+1</td></tr>
 </tbody>
 </table>
 <h2>Options du jet</h2>
@@ -2414,15 +2375,17 @@ async function initialiserWiki() {
       text: {
         content: `
 <h1>⚡ La Tension</h1>
-<p>Graduée de 0 à 20. Plus elle est haute, plus le SD augmente et le danger grandit.</p>
+<p>Graduée de 0 à 20. Paliers grisés (jets de Maîtrise) : 11, 14, 17 et 20. Le SD dépend de la Tension, de la Réserve, des blessures et des dettes de sommeil.</p>
 <table>
-<thead><tr><th>Cases</th><th>Couleur</th><th>SD</th><th>Palier</th></tr></thead>
+<thead><tr><th>Tension</th><th>SD (base)</th><th>Palier</th></tr></thead>
 <tbody>
-<tr><td>1-10</td><td>🟩 Vert</td><td>3+</td><td>—</td></tr>
-<tr><td>11-13</td><td>🟧 Orange</td><td>4+</td><td>Palier 11</td></tr>
-<tr><td>14-16</td><td>🟥 Orange foncé</td><td>5+</td><td>Palier 14</td></tr>
-<tr><td>17-19</td><td>🔴 Rouge</td><td>6+</td><td>Palier 17</td></tr>
-<tr><td>20</td><td>⬛ Noir</td><td>7+</td><td>Palier 20</td></tr>
+<tr><td>0-2</td><td>5+</td><td>—</td></tr>
+<tr><td>3-4</td><td>4+</td><td>—</td></tr>
+<tr><td>5-11</td><td>3+</td><td>Palier 11</td></tr>
+<tr><td>12-13</td><td>2+</td><td>—</td></tr>
+<tr><td>14</td><td>3+</td><td>Palier 14</td></tr>
+<tr><td>15-17</td><td>4+</td><td>Palier 17</td></tr>
+<tr><td>18-20</td><td>5+</td><td>Palier 20</td></tr>
 </tbody>
 </table>
 <p>La Tension revient au niveau de l'<strong>Angoisse</strong> après chaque nuit complète.</p>
@@ -2432,7 +2395,7 @@ async function initialiserWiki() {
 <li><strong>enregistrée sur la fiche</strong>, dans l'encadré <em>💀 Cartes PLP</em> de l'onglet Principal (dernière carte, plus les 10 précédentes, bouton 🗑️ pour vider) ;</li>
 <li><strong>privée</strong> : seuls le joueur concerné et le MJ la voient dans le chat.</li>
 </ul>
-<p>Le jet de Maîtrise lui-même (réussi ou raté) et les cartes « +XP de Folie » / « +XP d'Espoir » qui en découlent sont également privés.</p>
+<p>Le jet de Maîtrise lui-même (réussi ou raté) et les cartes « +XP de Folie » qui en découlent sont également privés.</p>
         `
       }
     },
@@ -2444,26 +2407,26 @@ async function initialiserWiki() {
 <h2>Jet de Maîtrise</h2>
 <p>1d20 + Maîtrise vs Tension :</p>
 <ul>
-<li>✅ Succès → +1 XP Espoir</li>
-<li>❌ Échec → +1 XP Folie, pioche PLP</li>
+<li>✅ Succès → rien de plus</li>
+<li>❌ Échec → +1 XP Folie, pioche PLP (niveau selon palier et points de Folie)</li>
 <li>20 naturel → +1 Maîtrise permanent</li>
 <li>1 naturel → +2 XP Folie, PLP surclassé</li>
 </ul>
 <h2>XP et Points</h2>
 <ul>
-<li>8 XP Espoir → +1 Espoir permanent</li>
 <li>8 XP Folie → +1 Folie, -1 Maîtrise, +1 Intuition</li>
-<li>Tous les 4 points de Folie → nouvelle Révélation</li>
+<li>Tous les 4 XP de Folie → nouvelle Révélation</li>
+<li>Espoir (1 à 6) : se gagne par les 3× 7-8 d'affilée sur une action réussie (+2), une victoire occulte (+1), un événement heureux (+1) ou une Révélation</li>
 </ul>
-<h2>Niveaux PLP selon Tension</h2>
+<h2>Niveaux PLP selon palier et points de Folie</h2>
 <table>
-<thead><tr><th>Tension</th><th>Niveau</th><th>Tension perdue</th></tr></thead>
+<thead><tr><th>Folie</th><th>Palier 11</th><th>Palier 14</th><th>Palier 17</th><th>Palier 20</th></tr></thead>
 <tbody>
-<tr><td>&lt;11</td><td>1</td><td>1d3</td></tr>
-<tr><td>11-13</td><td>1-2</td><td>1d6</td></tr>
-<tr><td>14-16</td><td>2</td><td>1d6</td></tr>
-<tr><td>17-19</td><td>3</td><td>2d6</td></tr>
-<tr><td>20</td><td>4</td><td>3d6</td></tr>
+<tr><td>0</td><td>1</td><td>1</td><td>2</td><td>2</td></tr>
+<tr><td>1-3</td><td>1</td><td>2</td><td>2</td><td>2</td></tr>
+<tr><td>4-5</td><td>1</td><td>2</td><td>3</td><td>3</td></tr>
+<tr><td>6-7</td><td>1</td><td>2</td><td>3</td><td>4</td></tr>
+<tr><td>8</td><td>2</td><td>3</td><td>4</td><td>4</td></tr>
 </tbody>
 </table>
         `
